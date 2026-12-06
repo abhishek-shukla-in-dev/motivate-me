@@ -1,0 +1,212 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { useAuth } from '../auth/authContext'
+import { useApp } from '../app/appContext'
+import { buttonDanger, buttonPrimary, buttonSecondary, cardClass, inputClass } from '../components/ui'
+import type { Badge, BadgeKey } from '../data/types'
+import { BADGE_INFO, levelProgress } from '../domain/progress'
+import { friendlyError } from '../lib/errors'
+import { loadReminderSettings, saveReminderSettings, type ReminderSettings } from '../lib/reminders'
+import { detectTimezone } from '../lib/time'
+
+export function ProfilePage() {
+  const { repo, profile, refreshProfile, notify } = useApp()
+  const { mode, signOut } = useAuth()
+  const [name, setName] = useState(profile.displayName)
+  const [badges, setBadges] = useState<Badge[]>([])
+  const [reminder, setReminder] = useState<ReminderSettings>(() => loadReminderSettings())
+  const [permission, setPermission] = useState<string>(
+    typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
+  )
+
+  useEffect(() => {
+    repo.listBadges().then(setBadges).catch((error: unknown) => notify(friendlyError(error)))
+  }, [repo, notify])
+
+  const earned = new Set<BadgeKey>(badges.map((b) => b.key))
+  const { level, nextLevelXp, percent } = levelProgress(profile.xp)
+  const deviceTz = detectTimezone()
+
+  async function handleName(event: FormEvent) {
+    event.preventDefault()
+    const clean = name.trim()
+    if (!clean) return
+    try {
+      await repo.updateProfile({ displayName: clean.slice(0, 40) })
+      await refreshProfile()
+      notify('Name updated.')
+    } catch (error) {
+      notify(friendlyError(error))
+    }
+  }
+
+  async function handleTimezone() {
+    try {
+      await repo.updateProfile({ timezone: deviceTz })
+      await refreshProfile()
+      notify(`Timezone set to ${deviceTz}.`)
+    } catch (error) {
+      notify(friendlyError(error))
+    }
+  }
+
+  async function handleReminderToggle(enabled: boolean) {
+    if (enabled && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      setPermission(await Notification.requestPermission())
+    }
+    const next = { ...reminder, enabled }
+    setReminder(next)
+    saveReminderSettings(next)
+    notify(enabled ? 'Daily reminder on. Keep this tab open to receive it.' : 'Daily reminder off.')
+  }
+
+  function handleReminderTime(time: string) {
+    const next = { ...reminder, time, lastFiredDay: undefined }
+    setReminder(next)
+    saveReminderSettings(next)
+  }
+
+  async function handleDelete() {
+    const confirmed = window.confirm(
+      'Delete your account and all of your data? This cannot be undone.',
+    )
+    if (!confirmed) return
+    try {
+      await repo.deleteAccount()
+      if (mode === 'supabase') {
+        await signOut()
+      } else {
+        window.location.reload()
+      }
+    } catch (error) {
+      notify(friendlyError(error))
+    }
+  }
+
+  return (
+    <>
+      <section aria-labelledby="progress-heading" className={`${cardClass} space-y-4`}>
+        <h2 id="progress-heading" className="text-lg font-semibold text-slate-900">
+          Your progress
+        </h2>
+        <p className="text-sm text-slate-700">
+          Level <span className="font-semibold">{level}</span> · {profile.xp} XP (next level at {nextLevelXp})
+        </p>
+        <div
+          className="h-3 overflow-hidden rounded-full bg-slate-200"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          aria-label="Progress to next level"
+        >
+          <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-600" style={{ width: `${percent}%` }} />
+        </div>
+      </section>
+
+      <section aria-labelledby="badges-heading" className={cardClass}>
+        <h2 id="badges-heading" className="text-lg font-semibold text-slate-900">
+          Badges
+        </h2>
+        <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {(Object.keys(BADGE_INFO) as BadgeKey[]).map((key) => {
+            const have = earned.has(key)
+            return (
+              <li
+                key={key}
+                className={`rounded-xl p-4 ring-1 ${have ? 'bg-emerald-50 ring-emerald-200' : 'bg-slate-50 ring-slate-200 opacity-70'}`}
+              >
+                <p className="font-medium text-slate-900">
+                  {BADGE_INFO[key].label} {have ? '' : '(locked)'}
+                </p>
+                <p className="text-sm text-slate-600">{BADGE_INFO[key].description}</p>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+
+      <section aria-labelledby="account-heading" className={`${cardClass} space-y-4`}>
+        <h2 id="account-heading" className="text-lg font-semibold text-slate-900">
+          Account
+        </h2>
+
+        <form onSubmit={handleName} className="flex flex-col gap-2 sm:flex-row">
+          <label className="sr-only" htmlFor="display-name">
+            Display name
+          </label>
+          <input
+            id="display-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={40}
+            className={inputClass}
+          />
+          <button type="submit" className={buttonSecondary}>
+            Save name
+          </button>
+        </form>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-700">
+          <p>
+            Timezone: <span className="font-medium">{profile.timezone}</span>
+          </p>
+          {profile.timezone !== deviceTz && (
+            <button type="button" onClick={handleTimezone} className={buttonSecondary}>
+              Use device timezone ({deviceTz})
+            </button>
+          )}
+        </div>
+      </section>
+
+      <section aria-labelledby="reminder-heading" className={`${cardClass} space-y-4`}>
+        <h2 id="reminder-heading" className="text-lg font-semibold text-slate-900">
+          Daily reminder
+        </h2>
+        <label className="flex items-center gap-3 text-sm text-slate-800">
+          <input
+            type="checkbox"
+            checked={reminder.enabled}
+            onChange={(e) => void handleReminderToggle(e.target.checked)}
+            className="h-4 w-4 accent-indigo-600"
+          />
+          Remind me each day to take one tiny step
+        </label>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label htmlFor="reminder-time" className="text-slate-700">
+            Time
+          </label>
+          <input
+            id="reminder-time"
+            type="time"
+            value={reminder.time}
+            onChange={(e) => handleReminderTime(e.target.value)}
+            className={`${inputClass} w-auto`}
+          />
+        </div>
+        <p className="text-xs text-slate-500">
+          Reminders appear while Motivate Me is open in a tab. Notification permission:{' '}
+          {permission === 'unsupported' ? 'not supported in this browser' : permission}.
+        </p>
+      </section>
+
+      <section aria-labelledby="danger-heading" className={`${cardClass} space-y-3`}>
+        <h2 id="danger-heading" className="text-lg font-semibold text-slate-900">
+          Your data
+        </h2>
+        <p className="text-sm text-slate-600">
+          Read what we store in the <Link className="underline" to="/privacy">privacy notice</Link>.
+        </p>
+        <button type="button" onClick={handleDelete} className={buttonDanger}>
+          Delete my account and data
+        </button>
+      </section>
+
+      {mode === 'supabase' && (
+        <button type="button" onClick={() => void signOut()} className={buttonPrimary}>
+          Sign out
+        </button>
+      )}
+    </>
+  )
+}

@@ -1,0 +1,319 @@
+import { BOOSTS } from './boostLibrary'
+import { CHALLENGES } from './challenges'
+import type { Repo } from './repo'
+import type {
+  Badge,
+  CheerNote,
+  Checkin,
+  Enrollment,
+  EnrollmentStatus,
+  EventProps,
+  Goal,
+  Profile,
+  TinyStep,
+} from './types'
+import { REPORT_HIDE_THRESHOLD } from '../domain/moderation'
+import { dayKeyFor, type DayKey } from '../lib/time'
+
+export const LOCAL_STORAGE_KEY = 'motivate-me:v1'
+
+interface StoredNote {
+  id: string
+  userId: string
+  body: string
+  dayKey: DayKey
+  createdAt: string
+  reporters: string[]
+  hidden: boolean
+}
+
+interface LocalState {
+  profile: Profile
+  favorites: string[]
+  boostOffsets: Record<DayKey, number>
+  goals: Goal[]
+  steps: TinyStep[]
+  enrollments: Enrollment[]
+  checkins: Checkin[]
+  badges: Badge[]
+  notes: StoredNote[]
+  events: Array<{ name: string; props?: EventProps; createdAt: string }>
+}
+
+const SAMPLE_NOTES = [
+  'You showed up today. That counts more than you think.',
+  'Proud of whoever is reading this. Keep going.',
+  'Small steps are still steps. Go get yours.',
+]
+
+function nowIso(): string {
+  return new Date().toISOString()
+}
+
+function randomId(): string {
+  return globalThis.crypto.randomUUID()
+}
+
+function initialState(userId: string, timezone: string): LocalState {
+  const createdAt = nowIso()
+  return {
+    profile: {
+      id: userId,
+      displayName: 'Friend',
+      timezone,
+      xp: 0,
+      createdAt,
+    },
+    favorites: [],
+    boostOffsets: {},
+    goals: [],
+    steps: [],
+    enrollments: [],
+    checkins: [],
+    badges: [],
+    notes: SAMPLE_NOTES.map((body, i) => ({
+      id: `seed-${i + 1}`,
+      userId: 'seed',
+      body,
+      dayKey: dayKeyFor(new Date(), timezone),
+      createdAt,
+      reporters: [],
+      hidden: false,
+    })),
+    events: [],
+  }
+}
+
+/**
+ * Local-only repo for demos and offline use. Everything is stored in a single
+ * localStorage entry, scoped to one user id.
+ */
+export function createLocalRepo(userId: string, timezone: string): Repo {
+  function load(): LocalState {
+    try {
+      const raw = globalThis.localStorage.getItem(LOCAL_STORAGE_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as LocalState
+        if (parsed.profile?.id === userId) return parsed
+      }
+    } catch {
+      // Corrupt state falls through to a fresh state below.
+    }
+    return initialState(userId, timezone)
+  }
+
+  function save(state: LocalState): void {
+    globalThis.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state))
+  }
+
+  function update<T>(fn: (state: LocalState) => T): T {
+    const state = load()
+    const result = fn(state)
+    save(state)
+    return result
+  }
+
+  return {
+    async getProfile() {
+      return load().profile
+    },
+
+    async updateProfile(patch) {
+      return update((state) => {
+        if (patch.displayName !== undefined) state.profile.displayName = patch.displayName
+        if (patch.timezone !== undefined) state.profile.timezone = patch.timezone
+        return { ...state.profile }
+      })
+    },
+
+    async addXp(amount) {
+      update((state) => {
+        state.profile.xp += amount
+      })
+    },
+
+    async listBoosts() {
+      return BOOSTS
+    },
+
+    async listFavoriteIds() {
+      return load().favorites
+    },
+
+    async toggleFavorite(boostId) {
+      return update((state) => {
+        const exists = state.favorites.includes(boostId)
+        state.favorites = exists
+          ? state.favorites.filter((id) => id !== boostId)
+          : [...state.favorites, boostId]
+        return !exists
+      })
+    },
+
+    async getBoostOffset(day) {
+      return load().boostOffsets[day] ?? 0
+    },
+
+    async bumpBoostOffset(day) {
+      return update((state) => {
+        const next = (state.boostOffsets[day] ?? 0) + 1
+        state.boostOffsets[day] = next
+        return next
+      })
+    },
+
+    async listGoals() {
+      return load().goals.filter((g) => !g.archived)
+    },
+
+    async createGoal(title) {
+      return update((state) => {
+        const goal: Goal = { id: randomId(), title, archived: false, createdAt: nowIso() }
+        state.goals.push(goal)
+        return goal
+      })
+    },
+
+    async archiveGoal(id) {
+      update((state) => {
+        const goal = state.goals.find((g) => g.id === id)
+        if (goal) goal.archived = true
+      })
+    },
+
+    async listSteps() {
+      return load().steps
+    },
+
+    async addStep(goalId, text, day) {
+      return update((state) => {
+        const step: TinyStep = {
+          id: randomId(),
+          goalId,
+          text,
+          scheduledFor: day,
+          completedAt: null,
+        }
+        state.steps.push(step)
+        return step
+      })
+    },
+
+    async completeStep(id) {
+      update((state) => {
+        const step = state.steps.find((s) => s.id === id)
+        if (step && step.completedAt === null) step.completedAt = nowIso()
+      })
+    },
+
+    async listChallenges() {
+      return CHALLENGES
+    },
+
+    async listEnrollments() {
+      return load().enrollments
+    },
+
+    async listCheckins() {
+      return load().checkins
+    },
+
+    async enroll(challengeId, startDay) {
+      return update((state) => {
+        const enrollment: Enrollment = {
+          id: randomId(),
+          challengeId,
+          startDay,
+          status: 'active',
+        }
+        state.enrollments.push(enrollment)
+        return enrollment
+      })
+    },
+
+    async setEnrollmentStatus(id, status: EnrollmentStatus) {
+      update((state) => {
+        const enrollment = state.enrollments.find((e) => e.id === id)
+        if (enrollment) enrollment.status = status
+      })
+    },
+
+    async checkIn(enrollmentId, dayNumber, day) {
+      update((state) => {
+        const exists = state.checkins.some(
+          (c) => c.enrollmentId === enrollmentId && c.dayNumber === dayNumber,
+        )
+        if (!exists) state.checkins.push({ enrollmentId, dayNumber, dayKey: day })
+      })
+    },
+
+    async listBadges() {
+      return load().badges.map((b) => ({ ...b }))
+    },
+
+    async awardBadge(key) {
+      update((state) => {
+        if (!state.badges.some((b) => b.key === key)) {
+          state.badges.push({ key, earnedAt: nowIso() })
+        }
+      })
+    },
+
+    async listCheerNotes() {
+      return load()
+        .notes.filter((n) => !n.hidden)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map(toCheerNote)
+    },
+
+    async countMyNotes(day) {
+      return load().notes.filter(
+        (n) => n.userId === userId && (day === undefined || n.dayKey === day),
+      ).length
+    },
+
+    async postNote(body, day) {
+      return update((state) => {
+        const note: StoredNote = {
+          id: randomId(),
+          userId,
+          body,
+          dayKey: day,
+          createdAt: nowIso(),
+          reporters: [],
+          hidden: false,
+        }
+        state.notes.push(note)
+        return toCheerNote(note)
+      })
+    },
+
+    async reportNote(id) {
+      update((state) => {
+        const note = state.notes.find((n) => n.id === id)
+        if (!note || note.reporters.includes(userId)) return
+        note.reporters.push(userId)
+        if (note.reporters.length >= REPORT_HIDE_THRESHOLD) note.hidden = true
+      })
+    },
+
+    async trackEvent(name, props) {
+      update((state) => {
+        state.events = [...state.events.slice(-499), { name, props, createdAt: nowIso() }]
+      })
+    },
+
+    async deleteAccount() {
+      globalThis.localStorage.removeItem(LOCAL_STORAGE_KEY)
+    },
+  }
+}
+
+function toCheerNote(note: StoredNote): CheerNote {
+  return {
+    id: note.id,
+    body: note.body,
+    createdAt: note.createdAt,
+    reportCount: note.reporters.length,
+  }
+}

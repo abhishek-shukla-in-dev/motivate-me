@@ -1,0 +1,326 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Repo } from './repo'
+import type {
+  Badge,
+  BadgeKey,
+  CheerNote,
+  Challenge,
+  Checkin,
+  Enrollment,
+  EnrollmentStatus,
+  EventProps,
+  Goal,
+  Profile,
+  TinyStep,
+  Boost,
+} from './types'
+import type { DayKey } from '../lib/time'
+
+type Row = Record<string, unknown>
+
+const UNIQUE_VIOLATION = '23505'
+
+/** Supabase-backed repo. Every query relies on RLS; `userId` is only used for inserts. */
+export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo {
+  async function run<T>(
+    promise: PromiseLike<{ data: T | null; error: { message: string; code?: string } | null }>,
+  ): Promise<T> {
+    const { data, error } = await promise
+    if (error) throw new Error(error.message)
+    return data as T
+  }
+
+  async function runIgnoringUnique(
+    promise: PromiseLike<{ error: { message: string; code?: string } | null }>,
+  ): Promise<void> {
+    const { error } = await promise
+    if (error && error.code !== UNIQUE_VIOLATION) throw new Error(error.message)
+  }
+
+  const from = (table: string) => client.from(table)
+
+  async function getOffset(day: DayKey): Promise<number> {
+    const row = await run<Row | null>(
+      from('daily_boost_state')
+        .select('offset_count')
+        .eq('user_id', userId)
+        .eq('day_key', day)
+        .maybeSingle(),
+    )
+    return row ? Number(row.offset_count) : 0
+  }
+
+  return {
+    async getProfile() {
+      const row = await run<Row>(from('profiles').select('*').eq('id', userId).single())
+      return mapProfile(row)
+    },
+
+    async updateProfile(patch) {
+      const update: Row = {}
+      if (patch.displayName !== undefined) update.display_name = patch.displayName
+      if (patch.timezone !== undefined) update.timezone = patch.timezone
+      const row = await run<Row>(
+        from('profiles').update(update).eq('id', userId).select().single(),
+      )
+      return mapProfile(row)
+    },
+
+    async addXp(amount) {
+      await run(client.rpc('add_xp', { p_amount: amount }))
+    },
+
+    async listBoosts() {
+      const rows = await run<Row[]>(from('boosts').select('*').order('id'))
+      return rows.map(mapBoost)
+    },
+
+    async listFavoriteIds() {
+      const rows = await run<Row[]>(from('boost_favorites').select('boost_id').eq('user_id', userId))
+      return rows.map((r) => String(r.boost_id))
+    },
+
+    async toggleFavorite(boostId) {
+      const existing = await run<Row[]>(
+        from('boost_favorites').select('boost_id').eq('user_id', userId).eq('boost_id', boostId),
+      )
+      if (existing.length > 0) {
+        await run(from('boost_favorites').delete().eq('user_id', userId).eq('boost_id', boostId))
+        return false
+      }
+      await runIgnoringUnique(from('boost_favorites').insert({ user_id: userId, boost_id: boostId }))
+      return true
+    },
+
+    async getBoostOffset(day) {
+      return getOffset(day)
+    },
+
+    async bumpBoostOffset(day) {
+      const next = (await getOffset(day)) + 1
+      await run(
+        from('daily_boost_state').upsert({ user_id: userId, day_key: day, offset_count: next }),
+      )
+      return next
+    },
+
+    async listGoals() {
+      const rows = await run<Row[]>(
+        from('goals').select('*').eq('user_id', userId).eq('archived', false).order('created_at'),
+      )
+      return rows.map(mapGoal)
+    },
+
+    async createGoal(title) {
+      const row = await run<Row>(
+        from('goals').insert({ user_id: userId, title }).select().single(),
+      )
+      return mapGoal(row)
+    },
+
+    async archiveGoal(id) {
+      await run(from('goals').update({ archived: true }).eq('id', id).eq('user_id', userId))
+    },
+
+    async listSteps() {
+      const rows = await run<Row[]>(from('tiny_steps').select('*').eq('user_id', userId))
+      return rows.map(mapStep)
+    },
+
+    async addStep(goalId, text, day) {
+      const row = await run<Row>(
+        from('tiny_steps')
+          .insert({ user_id: userId, goal_id: goalId, text, scheduled_for: day })
+          .select()
+          .single(),
+      )
+      return mapStep(row)
+    },
+
+    async completeStep(id) {
+      await run(
+        from('tiny_steps')
+          .update({ completed_at: new Date().toISOString() })
+          .eq('id', id)
+          .eq('user_id', userId)
+          .is('completed_at', null),
+      )
+    },
+
+    async listChallenges() {
+      const rows = await run<Row[]>(from('challenges').select('*').order('id'))
+      return rows.map(mapChallenge)
+    },
+
+    async listEnrollments() {
+      const rows = await run<Row[]>(
+        from('challenge_enrollments').select('*').eq('user_id', userId),
+      )
+      return rows.map(mapEnrollment)
+    },
+
+    async listCheckins() {
+      const rows = await run<Row[]>(from('challenge_checkins').select('*').eq('user_id', userId))
+      return rows.map(mapCheckin)
+    },
+
+    async enroll(challengeId, startDay) {
+      const row = await run<Row>(
+        from('challenge_enrollments')
+          .insert({ user_id: userId, challenge_id: challengeId, start_day: startDay })
+          .select()
+          .single(),
+      )
+      return mapEnrollment(row)
+    },
+
+    async setEnrollmentStatus(id, status: EnrollmentStatus) {
+      await run(
+        from('challenge_enrollments').update({ status }).eq('id', id).eq('user_id', userId),
+      )
+    },
+
+    async checkIn(enrollmentId, dayNumber, day) {
+      await runIgnoringUnique(
+        from('challenge_checkins').insert({
+          user_id: userId,
+          enrollment_id: enrollmentId,
+          day_number: dayNumber,
+          day_key: day,
+        }),
+      )
+    },
+
+    async listBadges() {
+      const rows = await run<Row[]>(from('badges').select('*').eq('user_id', userId))
+      return rows.map(mapBadge)
+    },
+
+    async awardBadge(key: BadgeKey) {
+      await runIgnoringUnique(
+        from('badges').insert({ user_id: userId, badge_key: key }),
+      )
+    },
+
+    async listCheerNotes() {
+      const rows = await run<Row[]>(
+        from('public_cheer_notes').select('*').order('created_at', { ascending: false }).limit(100),
+      )
+      return rows.map(mapNote)
+    },
+
+    async countMyNotes(day?: DayKey) {
+      let query = from('cheer_notes')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', userId)
+      if (day !== undefined) query = query.eq('day_key', day)
+      const { count, error } = await query
+      if (error) throw new Error(error.message)
+      return count ?? 0
+    },
+
+    async postNote(body, day) {
+      const row = await run<Row>(
+        from('cheer_notes').insert({ user_id: userId, body, day_key: day }).select().single(),
+      )
+      return mapNote(row)
+    },
+
+    async reportNote(id) {
+      await run(client.rpc('report_cheer_note', { p_note_id: id }))
+    },
+
+    async trackEvent(name: string, props?: EventProps) {
+      try {
+        await from('analytics_events').insert({ user_id: userId, name, props: props ?? {} })
+      } catch {
+        // Analytics must never break the user experience.
+      }
+    },
+
+    async deleteAccount() {
+      await run(client.rpc('delete_my_account'))
+    },
+  }
+}
+
+function mapProfile(row: Row): Profile {
+  return {
+    id: String(row.id),
+    displayName: String(row.display_name),
+    timezone: String(row.timezone),
+    xp: Number(row.xp),
+    createdAt: String(row.created_at),
+  }
+}
+
+function mapBoost(row: Row): Boost {
+  return {
+    id: String(row.id),
+    text: String(row.text),
+    author: String(row.author),
+    tags: (row.tags as string[]) ?? [],
+  }
+}
+
+function mapGoal(row: Row): Goal {
+  return {
+    id: String(row.id),
+    title: String(row.title),
+    archived: Boolean(row.archived),
+    createdAt: String(row.created_at),
+  }
+}
+
+function mapStep(row: Row): TinyStep {
+  return {
+    id: String(row.id),
+    goalId: String(row.goal_id),
+    text: String(row.text),
+    scheduledFor: String(row.scheduled_for),
+    completedAt: row.completed_at ? String(row.completed_at) : null,
+  }
+}
+
+function mapChallenge(row: Row): Challenge {
+  return {
+    id: String(row.id),
+    title: String(row.title),
+    description: String(row.description),
+    durationDays: Number(row.duration_days),
+    xpReward: Number(row.xp_reward),
+  }
+}
+
+function mapEnrollment(row: Row): Enrollment {
+  return {
+    id: String(row.id),
+    challengeId: String(row.challenge_id),
+    startDay: String(row.start_day),
+    status: row.status as EnrollmentStatus,
+  }
+}
+
+function mapCheckin(row: Row): Checkin {
+  return {
+    enrollmentId: String(row.enrollment_id),
+    dayNumber: Number(row.day_number),
+    dayKey: String(row.day_key),
+  }
+}
+
+function mapBadge(row: Row): Badge {
+  return {
+    key: row.badge_key as BadgeKey,
+    earnedAt: String(row.earned_at),
+  }
+}
+
+function mapNote(row: Row): CheerNote {
+  return {
+    id: String(row.id),
+    body: String(row.body),
+    createdAt: String(row.created_at),
+    reportCount: Number(row.report_count ?? 0),
+  }
+}

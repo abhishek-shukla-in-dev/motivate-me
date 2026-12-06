@@ -1,0 +1,111 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useAuth } from '../auth/authContext'
+import { createLocalRepo } from '../data/localRepo'
+import type { Repo } from '../data/repo'
+import { createSupabaseRepo } from '../data/supabaseRepo'
+import type { Profile } from '../data/types'
+import { friendlyError } from '../lib/errors'
+import { supabase } from '../lib/supabase'
+import { loadReminderSettings, saveReminderSettings, shouldFireReminder } from '../lib/reminders'
+import { dayKeyFor, detectTimezone } from '../lib/time'
+import { AppContext, type AppContextValue } from './appContext'
+
+const TOAST_MS = 3500
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const { mode, userId } = useAuth()
+
+  const repo: Repo | null = useMemo(() => {
+    if (!userId) return null
+    if (mode === 'supabase' && supabase) return createSupabaseRepo(supabase, userId)
+    return createLocalRepo(userId, detectTimezone())
+  }, [mode, userId])
+
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [now, setNow] = useState(() => new Date())
+  const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
+
+  const notify = useCallback((message: string) => {
+    setToast({ id: Date.now(), message })
+  }, [])
+
+  // Keep "today" fresh and check reminders once a minute.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(null), TOAST_MS)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  // Load the profile and capture the device timezone.
+  useEffect(() => {
+    if (!repo) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        let loaded = await repo.getProfile()
+        const device = detectTimezone()
+        if (loaded.timezone !== device) {
+          loaded = await repo.updateProfile({ timezone: device })
+        }
+        if (!cancelled) setProfile(loaded)
+      } catch (error) {
+        if (!cancelled) setLoadError(friendlyError(error))
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [repo])
+
+  const refreshProfile = useCallback(async () => {
+    if (!repo) return
+    setProfile(await repo.getProfile())
+  }, [repo])
+
+  const timezone = profile?.timezone ?? detectTimezone()
+  const today = dayKeyFor(now, timezone)
+
+  // Daily reminder: fires once per local day after the chosen time, while the app is open.
+  useEffect(() => {
+    const settings = loadReminderSettings()
+    if (!profile || !settings.enabled) return
+    if (!shouldFireReminder(settings, now, timezone, today)) return
+
+    saveReminderSettings({ ...settings, lastFiredDay: today })
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      new Notification('Motivate Me', { body: 'Your Daily Boost is ready. Take one tiny step.' })
+    }
+    notify('Your Daily Boost is ready.')
+  }, [now, profile, timezone, today, notify])
+
+  const value = useMemo<AppContextValue | null>(() => {
+    if (!repo || !userId || !profile) return null
+    return { repo, userId, profile, today, refreshProfile, notify }
+  }, [repo, userId, profile, today, refreshProfile, notify])
+
+  if (loadError) {
+    return <p role="alert" className="p-6 text-center text-rose-700">{loadError}</p>
+  }
+  if (!value) {
+    return <p className="p-6 text-center text-slate-600">Loading your day...</p>
+  }
+
+  return (
+    <AppContext.Provider value={value}>
+      {children}
+      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
+        {toast && (
+          <p key={toast.id} className="rounded-xl bg-slate-900 px-4 py-2 text-sm text-white shadow-lg">
+            {toast.message}
+          </p>
+        )}
+      </div>
+    </AppContext.Provider>
+  )
+}

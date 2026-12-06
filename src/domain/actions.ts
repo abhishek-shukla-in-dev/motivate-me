@@ -1,0 +1,167 @@
+import { CHALLENGES } from '../data/challenges'
+import type { Repo } from '../data/repo'
+import type { BadgeKey, Enrollment } from '../data/types'
+import { daysBetween, type DayKey } from '../lib/time'
+import { MAX_NEW_BOOSTS_PER_DAY, pickDailyBoost } from './boost'
+import { checkNote, MAX_NOTES_PER_DAY } from './moderation'
+import { earnedBadgeKeys, type BadgeStats, XP } from './progress'
+import { currentStreak } from './streaks'
+
+/** An error whose message is safe to show directly to the user. */
+export class UserError extends Error {}
+
+const MAX_STEP_LENGTH = 120
+
+/** Challenge day 1 is the day the user enrolled. */
+export function challengeDayNumber(startDay: DayKey, today: DayKey): number {
+  return daysBetween(startDay, today) + 1
+}
+
+function findChallenge(id: string) {
+  return CHALLENGES.find((c) => c.id === id)
+}
+
+/** Ends active enrollments whose challenge window has passed without completion. */
+export async function syncChallenges(repo: Repo, today: DayKey): Promise<void> {
+  const enrollments = await repo.listEnrollments()
+  for (const enrollment of enrollments) {
+    if (enrollment.status !== 'active') continue
+    const challenge = findChallenge(enrollment.challengeId)
+    if (!challenge) continue
+    if (challengeDayNumber(enrollment.startDay, today) > challenge.durationDays) {
+      await repo.setEnrollmentStatus(enrollment.id, 'ended')
+    }
+  }
+}
+
+export async function addTinyStep(repo: Repo, goalId: string, text: string, today: DayKey) {
+  const clean = text.trim().replace(/\s+/g, ' ')
+  if (clean.length === 0) throw new UserError('Write what the tiny step is first.')
+  if (clean.length > MAX_STEP_LENGTH) {
+    throw new UserError(`Keep steps under ${MAX_STEP_LENGTH} characters.`)
+  }
+  return repo.addStep(goalId, clean, today)
+}
+
+export async function completeTinyStep(repo: Repo, stepId: string, today: DayKey) {
+  const step = (await repo.listSteps()).find((s) => s.id === stepId)
+  if (!step) throw new UserError('That step no longer exists.')
+  if (step.completedAt) return []
+  if (step.scheduledFor !== today) {
+    throw new UserError('Tiny steps can be completed on the day they are scheduled.')
+  }
+  await repo.completeStep(stepId)
+  await repo.addXp(XP.TINY_STEP)
+  await repo.trackEvent('tiny_step_completed')
+  return syncBadges(repo, today)
+}
+
+export async function enrollInChallenge(repo: Repo, challengeId: string, today: DayKey) {
+  const challenge = findChallenge(challengeId)
+  if (!challenge) throw new UserError('That challenge is not available.')
+  await syncChallenges(repo, today)
+  const enrollments = await repo.listEnrollments()
+  if (enrollments.some((e) => e.challengeId === challengeId && e.status === 'active')) {
+    throw new UserError('You are already in this challenge.')
+  }
+  const enrollment = await repo.enroll(challengeId, today)
+  await repo.trackEvent('challenge_enrolled', { challengeId })
+  return enrollment
+}
+
+export async function checkInToChallenge(repo: Repo, enrollmentId: string, today: DayKey) {
+  await syncChallenges(repo, today)
+  const enrollment: Enrollment | undefined = (await repo.listEnrollments()).find(
+    (e) => e.id === enrollmentId,
+  )
+  if (!enrollment || enrollment.status !== 'active') {
+    throw new UserError('This challenge is no longer active.')
+  }
+  const challenge = findChallenge(enrollment.challengeId)
+  if (!challenge) throw new UserError('That challenge is not available.')
+
+  const dayNumber = challengeDayNumber(enrollment.startDay, today)
+  if (dayNumber < 1 || dayNumber > challenge.durationDays) {
+    throw new UserError('Today is outside this challenge window.')
+  }
+
+  const mine = (await repo.listCheckins()).filter((c) => c.enrollmentId === enrollmentId)
+  if (mine.some((c) => c.dayNumber === dayNumber)) return []
+
+  await repo.checkIn(enrollmentId, dayNumber, today)
+  await repo.addXp(XP.CHECKIN)
+  await repo.trackEvent('challenge_checkin', { challengeId: challenge.id, dayNumber })
+
+  if (mine.length + 1 >= challenge.durationDays) {
+    await repo.setEnrollmentStatus(enrollmentId, 'completed')
+    await repo.addXp(challenge.xpReward)
+    await repo.trackEvent('challenge_completed', { challengeId: challenge.id })
+  }
+  return syncBadges(repo, today)
+}
+
+export async function toggleFavoriteBoost(repo: Repo, boostId: string, today: DayKey) {
+  const favorited = await repo.toggleFavorite(boostId)
+  await syncBadges(repo, today)
+  return favorited
+}
+
+export async function requestNewBoost(repo: Repo, day: DayKey): Promise<void> {
+  const offset = await repo.getBoostOffset(day)
+  if (offset >= MAX_NEW_BOOSTS_PER_DAY) {
+    throw new UserError(`You can pull up to ${MAX_NEW_BOOSTS_PER_DAY} extra boosts a day. Come back tomorrow.`)
+  }
+  await repo.bumpBoostOffset(day)
+}
+
+export async function loadTodayBoost(repo: Repo, userId: string, day: DayKey) {
+  const [boosts, offset] = await Promise.all([repo.listBoosts(), repo.getBoostOffset(day)])
+  return pickDailyBoost(boosts, userId, day, offset)
+}
+
+export async function postCheerNote(repo: Repo, raw: string, today: DayKey) {
+  const check = checkNote(raw)
+  if (!check.ok) throw new UserError(check.reason)
+  const postedToday = await repo.countMyNotes(today)
+  if (postedToday >= MAX_NOTES_PER_DAY) {
+    throw new UserError(`You can post ${MAX_NOTES_PER_DAY} notes a day. Thanks for spreading kindness.`)
+  }
+  const note = await repo.postNote(check.body, today)
+  await repo.trackEvent('note_posted')
+  await syncBadges(repo, today)
+  return note
+}
+
+export async function reportCheerNote(repo: Repo, id: string): Promise<void> {
+  await repo.reportNote(id)
+  await repo.trackEvent('note_reported')
+}
+
+export async function computeBadgeStats(repo: Repo, today: DayKey): Promise<BadgeStats> {
+  const [steps, enrollments, notesPosted, favoriteIds] = await Promise.all([
+    repo.listSteps(),
+    repo.listEnrollments(),
+    repo.countMyNotes(),
+    repo.listFavoriteIds(),
+  ])
+  const completed = steps.filter((s) => s.completedAt !== null)
+  const completedDays = [...new Set(completed.map((s) => s.scheduledFor))]
+  return {
+    completedSteps: completed.length,
+    currentStreak: currentStreak(completedDays, today),
+    completedChallenges: enrollments.filter((e) => e.status === 'completed').length,
+    notesPosted,
+    favorites: favoriteIds.length,
+  }
+}
+
+/** Awards any badges newly earned and returns their keys so the UI can celebrate. */
+export async function syncBadges(repo: Repo, today: DayKey): Promise<BadgeKey[]> {
+  const stats = await computeBadgeStats(repo, today)
+  const owned = new Set((await repo.listBadges()).map((b) => b.key))
+  const fresh = earnedBadgeKeys(stats).filter((key) => !owned.has(key))
+  for (const key of fresh) {
+    await repo.awardBadge(key)
+  }
+  return fresh
+}

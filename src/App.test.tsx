@@ -1,0 +1,57 @@
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import App from './App'
+import { LOCAL_STORAGE_KEY } from './data/localRepo'
+
+// Smoke test: renders the whole app in local mode (no Supabase env vars).
+// Verifies providers, routing, the Today screen, and the Wall navigation.
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+async function flush(times = 5) {
+  for (let i = 0; i < times; i++) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  }
+}
+
+describe('App (local mode smoke test)', () => {
+  let root: Root
+  let container: HTMLDivElement
+
+  beforeEach(() => {
+    localStorage.removeItem(LOCAL_STORAGE_KEY)
+    window.history.pushState({}, '', '/')
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+  })
+
+  it('renders the Today screen with a boost and tiny steps', async () => {
+    await act(async () => {
+      root.render(<App />)
+    })
+    await flush()
+
+    expect(container.textContent).toContain('Daily Boost')
+    expect(container.textContent).toContain("Today's tiny steps")
+    expect(container.querySelector('nav[aria-label="Main"]')).not.toBeNull()
+  })
+
+  it('navigates to the Wall and shows the anonymous note form', async () => {
+    window.history.pushState({}, '', '/wall')
+    await act(async () => {
+      root.render(<App />)
+    })
+    await flush()
+
+    expect(container.textContent).toContain('Leave a note of encouragement')
+    expect(container.textContent).toContain('The wall')
+  })
+})
