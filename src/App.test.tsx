@@ -44,6 +44,17 @@ describe('App (local mode smoke test)', () => {
     expect(container.querySelector('nav[aria-label="Main"]')).not.toBeNull()
   })
 
+  it('shows the weekly recap for a new user with an empty week', async () => {
+    window.history.pushState({}, '', '/recap')
+    await act(async () => {
+      root.render(<App />)
+    })
+    await flush()
+
+    expect(container.textContent).toContain('Your last 7 days')
+    expect(container.textContent).toContain('Every week starts with one small step')
+  })
+
   it('navigates to the Wall and shows the anonymous note form', async () => {
     window.history.pushState({}, '', '/wall')
     await act(async () => {

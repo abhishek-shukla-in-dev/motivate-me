@@ -9,6 +9,7 @@ import { GoalsPage } from './pages/GoalsPage'
 import { LoginPage } from './pages/LoginPage'
 import { PrivacyPage } from './pages/PrivacyPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { RecapPage } from './pages/RecapPage'
 import { TodayPage } from './pages/TodayPage'
 import { WallPage } from './pages/WallPage'
 
@@ -39,6 +40,7 @@ export default function App() {
               <Route index element={<TodayPage />} />
               <Route path="goals" element={<GoalsPage />} />
               <Route path="challenges" element={<ChallengesPage />} />
+              <Route path="recap" element={<RecapPage />} />
               <Route path="wall" element={<WallPage />} />
               <Route path="favorites" element={<FavoritesPage />} />
               <Route path="profile" element={<ProfilePage />} />

@@ -6,6 +6,7 @@ const NAV_ITEMS = [
   { to: '/', label: 'Today' },
   { to: '/goals', label: 'Goals' },
   { to: '/challenges', label: 'Challenges' },
+  { to: '/recap', label: 'Recap' },
   { to: '/wall', label: 'Wall' },
   { to: '/favorites', label: 'Favorites' },
   { to: '/profile', label: 'Profile' },
