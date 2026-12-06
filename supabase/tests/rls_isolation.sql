@@ -81,5 +81,18 @@ begin
   end;
 end $$;
 
+-- The database word filter rejects unkind wording, even on direct inserts.
+do $$
+begin
+  begin
+    insert into public.cheer_notes (user_id, body, day_key)
+    values ('00000000-0000-0000-0000-00000000000b', 'you are an idiot', '2026-12-07');
+    raise exception 'Content filter failure: unkind note accepted';
+  exception
+    when sqlstate 'P0002' then
+      null; -- expected
+  end;
+end $$;
+
 reset role;
 rollback;

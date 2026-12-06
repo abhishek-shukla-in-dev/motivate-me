@@ -15,6 +15,7 @@ import type {
   Boost,
 } from './types'
 import type { DayKey } from '../lib/time'
+import { UserError } from '../domain/actions'
 
 type Row = Record<string, unknown>
 
@@ -220,10 +221,17 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
     },
 
     async postNote(body, day) {
-      const row = await run<Row>(
-        from('cheer_notes').insert({ user_id: userId, body, day_key: day }).select().single(),
-      )
-      return mapNote(row)
+      const { data, error } = await from('cheer_notes')
+        .insert({ user_id: userId, body, day_key: day })
+        .select()
+        .single()
+      // Errors raised by the database's own guards (word filter, daily limit)
+      // are safe to show to the user as they are.
+      if (error) {
+        if (error.code === 'P0001' || error.code === 'P0002') throw new UserError(error.message)
+        throw new Error(error.message)
+      }
+      return mapNote(data as Row)
     },
 
     async reportNote(id) {

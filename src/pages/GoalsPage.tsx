@@ -1,26 +1,26 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { AddStepForm } from '../components/AddStepForm'
 import { buttonPrimary, buttonSecondary, cardClass, inputClass } from '../components/ui'
 import { useApp } from '../app/appContext'
 import { addTinyStep } from '../domain/actions'
-import type { Goal, TinyStep } from '../data/types'
 import { friendlyError } from '../lib/errors'
+import { useLoader } from '../lib/useLoader'
 
 export function GoalsPage() {
   const { repo, today, refreshProfile, notify } = useApp()
-  const [goals, setGoals] = useState<Goal[]>([])
-  const [steps, setSteps] = useState<TinyStep[]>([])
   const [title, setTitle] = useState('')
 
-  const load = useCallback(async () => {
-    const [g, s] = await Promise.all([repo.listGoals(), repo.listSteps()])
-    setGoals(g)
-    setSteps(s)
-  }, [repo])
+  const { data, reload } = useLoader(
+    async () => {
+      const [goals, steps] = await Promise.all([repo.listGoals(), repo.listSteps()])
+      return { goals, steps }
+    },
+    [repo],
+    (error) => notify(friendlyError(error)),
+  )
 
-  useEffect(() => {
-    load().catch((error: unknown) => notify(friendlyError(error)))
-  }, [load, notify])
+  const goals = data?.goals ?? []
+  const steps = data?.steps ?? []
 
   async function handleCreateGoal(event: FormEvent) {
     event.preventDefault()
@@ -29,7 +29,7 @@ export function GoalsPage() {
     try {
       await repo.createGoal(clean.slice(0, 120))
       setTitle('')
-      await load()
+      reload()
       notify('Goal created. Now add a tiny step.')
     } catch (error) {
       notify(friendlyError(error))
@@ -39,7 +39,7 @@ export function GoalsPage() {
   async function handleArchive(id: string) {
     try {
       await repo.archiveGoal(id)
-      await load()
+      reload()
     } catch (error) {
       notify(friendlyError(error))
     }
@@ -48,7 +48,7 @@ export function GoalsPage() {
   async function handleAddStep(goalId: string, text: string) {
     try {
       await addTinyStep(repo, goalId, text, today)
-      await load()
+      reload()
       await refreshProfile()
       notify('Step added for today.')
     } catch (error) {

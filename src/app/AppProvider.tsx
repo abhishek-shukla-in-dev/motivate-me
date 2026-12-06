@@ -30,7 +30,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToast({ id: Date.now(), message })
   }, [])
 
-  // Keep "today" fresh and check reminders once a minute.
+  // Keep "today" fresh once a minute.
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000)
     return () => window.clearInterval(timer)
@@ -71,19 +71,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const timezone = profile?.timezone ?? detectTimezone()
   const today = dayKeyFor(now, timezone)
 
-  // Daily reminder: fires once per local day after the chosen time, while the app is open.
-  useEffect(() => {
-    const settings = loadReminderSettings()
-    if (!profile || !settings.enabled) return
-    if (!shouldFireReminder(settings, now, timezone, today)) return
-
-    saveReminderSettings({ ...settings, lastFiredDay: today })
-    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      new Notification('Motivate Me', { body: 'Your Daily Boost is ready. Take one tiny step.' })
-    }
-    notify('Your Daily Boost is ready.')
-  }, [now, profile, timezone, today, notify])
-
   const value = useMemo<AppContextValue | null>(() => {
     if (!repo || !userId || !profile) return null
     return { repo, userId, profile, today, refreshProfile, notify }
@@ -98,6 +85,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   return (
     <AppContext.Provider value={value}>
+      <ReminderWatcher timezone={timezone} notify={notify} />
       {children}
       <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
         {toast && (
@@ -108,4 +96,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
       </div>
     </AppContext.Provider>
   )
+}
+
+/**
+ * Fires the daily reminder while the app is open. Checks run on a timer, not
+ * inside the effect body, so state updates never happen synchronously in render.
+ */
+function ReminderWatcher({ timezone, notify }: { timezone: string; notify: (message: string) => void }) {
+  useEffect(() => {
+    function check() {
+      const settings = loadReminderSettings()
+      const current = new Date()
+      const day = dayKeyFor(current, timezone)
+      if (!shouldFireReminder(settings, current, timezone, day)) return
+
+      saveReminderSettings({ ...settings, lastFiredDay: day })
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        new Notification('Motivate Me', { body: 'Your Daily Boost is ready. Take one tiny step.' })
+      }
+      notify('Your Daily Boost is ready.')
+    }
+
+    // First check runs on the next tick, then every minute.
+    const first = window.setTimeout(check, 0)
+    const timer = window.setInterval(check, 60_000)
+    return () => {
+      window.clearTimeout(first)
+      window.clearInterval(timer)
+    }
+  }, [timezone, notify])
+
+  return null
 }

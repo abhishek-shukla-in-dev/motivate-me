@@ -1,28 +1,26 @@
-import { useCallback, useEffect, useState } from 'react'
 import { buttonSecondary, cardClass } from '../components/ui'
 import { useApp } from '../app/appContext'
 import { toggleFavoriteBoost } from '../domain/actions'
-import type { Boost } from '../data/types'
 import { friendlyError } from '../lib/errors'
+import { useLoader } from '../lib/useLoader'
 
 export function FavoritesPage() {
   const { repo, today, refreshProfile, notify } = useApp()
-  const [favorites, setFavorites] = useState<Boost[]>([])
 
-  const load = useCallback(async () => {
-    const [boosts, ids] = await Promise.all([repo.listBoosts(), repo.listFavoriteIds()])
-    const set = new Set(ids)
-    setFavorites(boosts.filter((b) => set.has(b.id)))
-  }, [repo])
-
-  useEffect(() => {
-    load().catch((error: unknown) => notify(friendlyError(error)))
-  }, [load, notify])
+  const { data: favorites = [], reload } = useLoader(
+    async () => {
+      const [boosts, ids] = await Promise.all([repo.listBoosts(), repo.listFavoriteIds()])
+      const saved = new Set(ids)
+      return boosts.filter((b) => saved.has(b.id))
+    },
+    [repo],
+    (error) => notify(friendlyError(error)),
+  )
 
   async function handleRemove(id: string) {
     try {
       await toggleFavoriteBoost(repo, id, today)
-      await load()
+      reload()
       await refreshProfile()
     } catch (error) {
       notify(friendlyError(error))
@@ -49,7 +47,11 @@ export function FavoritesPage() {
         {favorites.map((boost) => (
           <li key={boost.id} className={`${cardClass} flex items-start justify-between gap-4`}>
             <p className="text-slate-800">{boost.text}</p>
-            <button type="button" onClick={() => handleRemove(boost.id)} className={`${buttonSecondary} shrink-0 px-3 py-1 text-xs`}>
+            <button
+              type="button"
+              onClick={() => handleRemove(boost.id)}
+              className={`${buttonSecondary} shrink-0 px-3 py-1 text-xs`}
+            >
               Remove
             </button>
           </li>

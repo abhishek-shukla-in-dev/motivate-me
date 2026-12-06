@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef } from 'react'
 import { BoostCard } from '../components/BoostCard'
 import { AddStepForm } from '../components/AddStepForm'
 import { JustStartTimer } from '../components/JustStartTimer'
 import { cardClass, buttonPrimary } from '../components/ui'
 import { useApp } from '../app/appContext'
-import type { Boost, BadgeKey, Goal, TinyStep } from '../data/types'
+import type { BadgeKey } from '../data/types'
 import {
   addTinyStep,
   completeTinyStep,
@@ -16,34 +16,37 @@ import { BADGE_INFO } from '../domain/progress'
 import { currentStreak } from '../domain/streaks'
 import { friendlyError } from '../lib/errors'
 import { shareElementAsImage } from '../lib/shareImage'
+import { useLoader } from '../lib/useLoader'
+import type { Goal, TinyStep } from '../data/types'
+
+// Stable empty fallbacks so memoized values don't recompute on every render.
+const NO_GOALS: Goal[] = []
+const NO_STEPS: TinyStep[] = []
 
 export function TodayPage() {
   const { repo, userId, today, refreshProfile, notify } = useApp()
-  const [boost, setBoost] = useState<Boost | null>(null)
-  const [pullsUsed, setPullsUsed] = useState(0)
-  const [favorites, setFavorites] = useState<Set<string>>(new Set())
-  const [goals, setGoals] = useState<Goal[]>([])
-  const [steps, setSteps] = useState<TinyStep[]>([])
   const cardRef = useRef<HTMLDivElement>(null)
 
-  const load = useCallback(async () => {
-    const [nextBoost, offset, favoriteIds, nextGoals, nextSteps] = await Promise.all([
-      loadTodayBoost(repo, userId, today),
-      repo.getBoostOffset(today),
-      repo.listFavoriteIds(),
-      repo.listGoals(),
-      repo.listSteps(),
-    ])
-    setBoost(nextBoost ?? null)
-    setPullsUsed(offset)
-    setFavorites(new Set(favoriteIds))
-    setGoals(nextGoals)
-    setSteps(nextSteps)
-  }, [repo, userId, today])
+  const { data, reload } = useLoader(
+    async () => {
+      const [boost, pullsUsed, favoriteIds, goals, steps] = await Promise.all([
+        loadTodayBoost(repo, userId, today),
+        repo.getBoostOffset(today),
+        repo.listFavoriteIds(),
+        repo.listGoals(),
+        repo.listSteps(),
+      ])
+      return { boost: boost ?? null, pullsUsed, favoriteIds, goals, steps }
+    },
+    [repo, userId, today],
+    (error) => notify(friendlyError(error)),
+  )
 
-  useEffect(() => {
-    load().catch((error: unknown) => notify(friendlyError(error)))
-  }, [load, notify])
+  const boost = data?.boost ?? null
+  const pullsUsed = data?.pullsUsed ?? 0
+  const favorites = useMemo(() => new Set(data?.favoriteIds ?? []), [data?.favoriteIds])
+  const goals = data?.goals ?? NO_GOALS
+  const steps = data?.steps ?? NO_STEPS
 
   const streak = useMemo(
     () => currentStreak(steps.filter((s) => s.completedAt).map((s) => s.scheduledFor), today),
@@ -63,15 +66,9 @@ export function TodayPage() {
   async function handleFavorite() {
     if (!boost) return
     try {
-      const favorited = await toggleFavoriteBoost(repo, boost.id, today)
-      setFavorites((prev) => {
-        const next = new Set(prev)
-        if (favorited) next.add(boost.id)
-        else next.delete(boost.id)
-        return next
-      })
+      await toggleFavoriteBoost(repo, boost.id, today)
+      reload()
       await refreshProfile()
-      notify(favorited ? 'Saved to your favorites.' : 'Removed from favorites.')
     } catch (error) {
       notify(friendlyError(error))
     }
@@ -80,7 +77,7 @@ export function TodayPage() {
   async function handleNewOne() {
     try {
       await requestNewBoost(repo, today)
-      await load()
+      reload()
     } catch (error) {
       notify(friendlyError(error))
     }
@@ -99,7 +96,7 @@ export function TodayPage() {
   async function handleComplete(stepId: string) {
     try {
       const earned = await completeTinyStep(repo, stepId, today)
-      await load()
+      reload()
       await refreshProfile()
       notify('Nice work. +10 XP')
       celebrate(earned)
@@ -111,7 +108,7 @@ export function TodayPage() {
   async function handleAddStep(goalId: string, text: string) {
     try {
       await addTinyStep(repo, goalId, text, today)
-      await load()
+      reload()
       notify('Step added for today.')
     } catch (error) {
       notify(friendlyError(error))
@@ -141,7 +138,7 @@ export function TodayPage() {
           onShare={handleShare}
         />
       ) : (
-        <p className={cardClass}>The boost library is empty right now.</p>
+        <p className={cardClass}>{data ? 'The boost library is empty right now.' : 'Loading today’s boost...'}</p>
       )}
 
       <section aria-labelledby="steps-heading" className={`${cardClass} space-y-4`}>

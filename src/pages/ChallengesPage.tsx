@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useState } from 'react'
 import { buttonPrimary, buttonSecondary, cardClass } from '../components/ui'
 import { useApp } from '../app/appContext'
 import {
@@ -7,35 +6,34 @@ import {
   enrollInChallenge,
   syncChallenges,
 } from '../domain/actions'
-import type { Challenge, Checkin, Enrollment } from '../data/types'
 import { friendlyError } from '../lib/errors'
+import { useLoader } from '../lib/useLoader'
 
 export function ChallengesPage() {
   const { repo, today, refreshProfile, notify } = useApp()
-  const [challenges, setChallenges] = useState<Challenge[]>([])
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([])
-  const [checkins, setCheckins] = useState<Checkin[]>([])
 
-  const load = useCallback(async () => {
-    await syncChallenges(repo, today)
-    const [c, e, ch] = await Promise.all([
-      repo.listChallenges(),
-      repo.listEnrollments(),
-      repo.listCheckins(),
-    ])
-    setChallenges(c)
-    setEnrollments(e)
-    setCheckins(ch)
-  }, [repo, today])
+  const { data, reload } = useLoader(
+    async () => {
+      await syncChallenges(repo, today)
+      const [challenges, enrollments, checkins] = await Promise.all([
+        repo.listChallenges(),
+        repo.listEnrollments(),
+        repo.listCheckins(),
+      ])
+      return { challenges, enrollments, checkins }
+    },
+    [repo, today],
+    (error) => notify(friendlyError(error)),
+  )
 
-  useEffect(() => {
-    load().catch((error: unknown) => notify(friendlyError(error)))
-  }, [load, notify])
+  const challenges = data?.challenges ?? []
+  const enrollments = data?.enrollments ?? []
+  const checkins = data?.checkins ?? []
 
   async function run(action: () => Promise<unknown>, success?: string) {
     try {
       await action()
-      await load()
+      reload()
       await refreshProfile()
       if (success) notify(success)
     } catch (error) {
@@ -99,7 +97,9 @@ export function ChallengesPage() {
                 <button
                   type="button"
                   disabled={checkedInToday}
-                  onClick={() => run(() => checkInToChallenge(repo, active.id, today), 'Checked in. +15 XP')}
+                  onClick={() =>
+                    run(() => checkInToChallenge(repo, active.id, today), 'Checked in. +15 XP')
+                  }
                   className={buttonPrimary}
                 >
                   {checkedInToday ? 'Checked in today' : 'Check in for today'}
@@ -131,7 +131,7 @@ export function ChallengesPage() {
           A challenge runs for seven days from the day you join. Missed days cannot be made up, but you can
           join again any time for a fresh run.
         </p>
-        <button type="button" onClick={() => void load()} className={`${buttonSecondary} mt-3`}>
+        <button type="button" onClick={reload} className={`${buttonSecondary} mt-3`}>
           Refresh
         </button>
       </div>

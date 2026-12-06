@@ -1,34 +1,38 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { buttonPrimary, buttonSecondary, cardClass } from '../components/ui'
 import { useApp } from '../app/appContext'
 import { postCheerNote, reportCheerNote } from '../domain/actions'
 import { MAX_NOTE_LENGTH, MAX_NOTES_PER_DAY } from '../domain/moderation'
-import type { CheerNote } from '../data/types'
 import { friendlyError } from '../lib/errors'
+import { useLoader } from '../lib/useLoader'
 
 export function WallPage() {
   const { repo, today, refreshProfile, notify } = useApp()
-  const [notes, setNotes] = useState<CheerNote[]>([])
-  const [postedToday, setPostedToday] = useState(0)
   const [body, setBody] = useState('')
   const [reported, setReported] = useState<Set<string>>(new Set())
 
-  const load = useCallback(async () => {
-    const [list, count] = await Promise.all([repo.listCheerNotes(), repo.countMyNotes(today)])
-    setNotes(list)
-    setPostedToday(count)
-  }, [repo, today])
+  const { data, reload } = useLoader(
+    async () => {
+      const [notes, postedToday] = await Promise.all([
+        repo.listCheerNotes(),
+        repo.countMyNotes(today),
+      ])
+      return { notes, postedToday }
+    },
+    [repo, today],
+    (error) => notify(friendlyError(error)),
+  )
 
-  useEffect(() => {
-    load().catch((error: unknown) => notify(friendlyError(error)))
-  }, [load, notify])
+  const notes = data?.notes ?? []
+  const postedToday = data?.postedToday ?? 0
+  const remaining = Math.max(0, MAX_NOTES_PER_DAY - postedToday)
 
   async function handlePost(event: FormEvent) {
     event.preventDefault()
     try {
       await postCheerNote(repo, body, today)
       setBody('')
-      await load()
+      reload()
       await refreshProfile()
       notify('Thanks for lifting someone up.')
     } catch (error) {
@@ -40,14 +44,12 @@ export function WallPage() {
     try {
       await reportCheerNote(repo, id)
       setReported((prev) => new Set(prev).add(id))
-      await load()
+      reload()
       notify('Thanks. We review reported notes.')
     } catch (error) {
       notify(friendlyError(error))
     }
   }
-
-  const remaining = Math.max(0, MAX_NOTES_PER_DAY - postedToday)
 
   return (
     <>
