@@ -139,4 +139,79 @@ describe('AddStepForm', () => {
     await submit()
     expect(checkbox.checked).toBe(true)
   })
+
+  describe('step ideas', () => {
+    async function clickByText(text: string) {
+      const button = [...container.querySelectorAll('button')].find((b) => b.textContent === text)!
+      await act(async () => {
+        button.click()
+      })
+    }
+
+    it('is not offered when no suggestion source is provided', async () => {
+      await render([goal('g1', 'Read more')], vi.fn().mockResolvedValue(true))
+      expect(container.textContent).not.toContain('Get step ideas')
+    })
+
+    it('asks for ideas for the chosen goal and fills the text box when one is clicked', async () => {
+      const onSuggest = vi.fn().mockResolvedValue(['Open the book', 'Read one line'])
+      const onAdd = vi.fn().mockResolvedValue(true)
+      await act(async () => {
+        root.render(<AddStepForm goals={[goal('g1', 'Read more')]} onAdd={onAdd} onSuggest={onSuggest} />)
+      })
+
+      await clickByText('Get step ideas')
+      expect(onSuggest).toHaveBeenCalledWith('Read more')
+      expect(container.querySelector('[aria-label="Suggested steps"]')!.textContent).toContain('Open the book')
+
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>('[aria-label="Suggested steps"] button')!.click()
+      })
+      expect(container.querySelector<HTMLInputElement>('#step-text')!.value).toBe('Open the book')
+      // Filling the box does not save anything.
+      expect(onAdd).not.toHaveBeenCalled()
+    })
+
+    it('shows the reason when ideas fail, and keeps what the user typed', async () => {
+      const onSuggest = vi.fn().mockRejectedValue(new Error('Step ideas are unavailable right now.'))
+      await act(async () => {
+        root.render(
+          <AddStepForm goals={[goal('g1', 'Read more')]} onAdd={vi.fn().mockResolvedValue(true)} onSuggest={onSuggest} />,
+        )
+      })
+      await act(async () => {
+        const input = container.querySelector<HTMLInputElement>('#step-text')!
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+        setter.call(input, 'My own step')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+
+      await clickByText('Get step ideas')
+      expect(container.querySelector('[role="status"]')!.textContent).toContain('unavailable')
+      expect(container.querySelector<HTMLInputElement>('#step-text')!.value).toBe('My own step')
+    })
+
+    it('hides ideas made for a different goal after switching goals', async () => {
+      const onSuggest = vi.fn().mockResolvedValue(['Open the book'])
+      await act(async () => {
+        root.render(
+          <AddStepForm
+            goals={[goal('g1', 'Read more'), goal('g2', 'Write more')]}
+            onAdd={vi.fn().mockResolvedValue(true)}
+            onSuggest={onSuggest}
+          />,
+        )
+      })
+      await clickByText('Get step ideas')
+      expect(container.querySelector('[aria-label="Suggested steps"]')).not.toBeNull()
+
+      const select = container.querySelector<HTMLSelectElement>('#step-goal')!
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!
+      await act(async () => {
+        setter.call(select, 'g2')
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+      })
+      expect(container.querySelector('[aria-label="Suggested steps"]')).toBeNull()
+    })
+  })
 })

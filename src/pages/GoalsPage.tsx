@@ -13,6 +13,7 @@ import {
   renameGoalTitle,
 } from '../domain/actions'
 import { friendlyError } from '../lib/errors'
+import { suggestIdeas } from '../lib/stepIdeas'
 import { useLoader } from '../lib/useLoader'
 
 export function GoalsPage() {
@@ -152,7 +153,7 @@ export function GoalsPage() {
               )}
             </div>
 
-            <AddStepForm goals={goals} fixedGoalId={goal.id} onAdd={handleAddStep} />
+            <AddStepForm goals={goals} fixedGoalId={goal.id} onAdd={handleAddStep} onSuggest={suggestIdeas} />
 
             {goalRepeats.length > 0 && (
               <div className="space-y-2">

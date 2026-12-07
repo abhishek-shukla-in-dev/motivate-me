@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { BoostCard } from '../components/BoostCard'
 import { AddStepForm } from '../components/AddStepForm'
 import { CarryOverCard } from '../components/CarryOverCard'
+import { suggestIdeas } from '../lib/stepIdeas'
 import { JustStartTimer } from '../components/JustStartTimer'
 import { cardClass, buttonPrimary, buttonSecondary } from '../components/ui'
 import { useApp } from '../app/appContext'
@@ -299,7 +300,7 @@ export function TodayPage() {
         )}
 
         <div className="border-t border-slate-200 pt-4">
-          <AddStepForm goals={goals} onAdd={handleAddStep} />
+          <AddStepForm goals={goals} onAdd={handleAddStep} onSuggest={suggestIdeas} />
         </div>
       </section>
     </>

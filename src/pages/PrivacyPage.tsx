@@ -25,6 +25,13 @@ export function PrivacyPage() {
             picture anywhere, and it does not ask Google for anything beyond this basic profile.
           </p>
           <p>
+            <strong>Step ideas.</strong> When you tap &ldquo;Get step ideas&rdquo;, the title of that goal is
+            sent to Anthropic, the AI provider, which writes a few suggested steps. Nothing else is sent: not
+            your name, email or account ID. The suggestions are not saved unless you add them as steps. We keep
+            only the time of each request, so we can limit it to 10 a day. Anthropic handles the goal title under
+            its own data policies.
+          </p>
+          <p>
             Your data is stored by Supabase (database and sign-in) and the app is served by Vercel. Motivate
             Me does not use your data for advertising and does not sell it.
           </p>
