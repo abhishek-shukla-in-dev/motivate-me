@@ -92,6 +92,18 @@ describe('LoginPage', () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('only available to the admin')
   })
 
+  it('tells the admin to check their email once the link is sent, and hides the sign-in options', async () => {
+    const sendMagicLink = vi.fn().mockResolvedValue(undefined)
+    await render(makeAuth({ sendMagicLink }))
+
+    await submitEmail('owner@example.com')
+
+    expect(sendMagicLink).toHaveBeenCalledWith('owner@example.com')
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('Check your email for a sign-in link.')
+    expect(container.textContent).not.toContain('Continue with Google')
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+  })
+
   it('shows a generic message and re-enables the button when Google sign-in fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const signInWithGoogle = vi.fn().mockRejectedValue(new Error('provider is not enabled'))

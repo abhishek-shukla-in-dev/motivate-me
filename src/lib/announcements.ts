@@ -20,6 +20,10 @@ export function dismissAnnouncement(id: number): Set<number> {
   dismissed.add(id)
   // Keep the list short: only the most recent dismissals matter.
   const trimmed = [...dismissed].slice(-50)
-  globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed))
+  try {
+    globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed))
+  } catch {
+    // Storage is blocked (private browsing, for example). The banner still closes for this visit.
+  }
   return new Set(trimmed)
 }

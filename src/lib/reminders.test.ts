@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest'
-import { localClock, shouldFireReminder, type ReminderSettings } from './reminders'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  loadReminderSettings,
+  localClock,
+  saveReminderSettings,
+  shouldFireReminder,
+  type ReminderSettings,
+} from './reminders'
 
 const base: ReminderSettings = { enabled: true, time: '09:00' }
 
@@ -30,5 +36,34 @@ describe('reminders', () => {
   it('never fires when disabled', () => {
     const afterNine = new Date('2026-12-06T03:45:00Z')
     expect(shouldFireReminder({ ...base, enabled: false }, afterNine, 'Asia/Kolkata', '2026-12-06')).toBe(false)
+  })
+
+  describe('saved settings', () => {
+    beforeEach(() => localStorage.clear())
+
+    it('starts switched off at 9 in the morning', () => {
+      expect(loadReminderSettings()).toEqual({ enabled: false, time: '09:00' })
+    })
+
+    it('remembers what was saved, filling in anything missing', () => {
+      saveReminderSettings({ enabled: true, time: '07:30', lastFiredDay: '2026-12-06' })
+      expect(loadReminderSettings()).toEqual({ enabled: true, time: '07:30', lastFiredDay: '2026-12-06' })
+
+      localStorage.setItem('motivate-me:reminder', JSON.stringify({ enabled: true }))
+      expect(loadReminderSettings()).toEqual({ enabled: true, time: '09:00' })
+    })
+
+    it('falls back to the defaults when the saved text is damaged', () => {
+      localStorage.setItem('motivate-me:reminder', '{not json')
+      expect(loadReminderSettings()).toEqual({ enabled: false, time: '09:00' })
+    })
+
+    it('falls back to the defaults when storage cannot be read', () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new DOMException('blocked', 'SecurityError')
+      })
+      expect(loadReminderSettings()).toEqual({ enabled: false, time: '09:00' })
+      vi.restoreAllMocks()
+    })
   })
 })

@@ -165,3 +165,56 @@ describe('recapHeadline', () => {
     expect(recapHeadline(recapWith(2))).toBe('2 active days. Each one counts.')
   })
 })
+
+describe('buildWeeklyRecap challenge highlights', () => {
+  const second: Challenge = { ...challenge, id: 'walk', title: 'Walk daily' }
+  const walkRun: Enrollment = { ...enrollment, id: 'e2', challengeId: 'walk' }
+  const checkin = (enrollmentId: string, dayNumber: number, dayKey: string): Checkin => ({ enrollmentId, dayNumber, dayKey })
+
+  it('leaves out check-ins whose run or challenge can no longer be found', () => {
+    const recap = buildWeeklyRecap(
+      input({
+        challenges: [challenge],
+        enrollments: [enrollment, { ...enrollment, id: 'e3', challengeId: 'gone' }],
+        checkins: [
+          checkin('e1', 1, '2026-12-05'),
+          checkin('missing-run', 1, '2026-12-05'),
+          checkin('e3', 1, '2026-12-05'),
+        ],
+      }),
+    )
+    expect(recap.challenges).toEqual([{ title: 'Read 10 pages a day', checkins: 1 }])
+    // They still count as activity and XP: the person did check in.
+    expect(recap.challengeCheckins).toBe(3)
+  })
+
+  it('lists the challenge with the most check-ins first, and ties in alphabetical order', () => {
+    const recap = buildWeeklyRecap(
+      input({
+        challenges: [challenge, second],
+        enrollments: [enrollment, walkRun],
+        checkins: [
+          checkin('e1', 1, '2026-12-04'),
+          checkin('e2', 1, '2026-12-04'),
+          checkin('e2', 2, '2026-12-05'),
+          checkin('e1', 2, '2026-12-05'),
+          checkin('e2', 3, '2026-12-06'),
+        ],
+      }),
+    )
+    expect(recap.challenges).toEqual([
+      { title: 'Walk daily', checkins: 3 },
+      { title: 'Read 10 pages a day', checkins: 2 },
+    ])
+
+    const tied = buildWeeklyRecap(
+      input({
+        challenges: [challenge, second],
+        enrollments: [enrollment, walkRun],
+        checkins: [checkin('e2', 1, '2026-12-05'), checkin('e1', 1, '2026-12-05')],
+      }),
+    )
+    expect(tied.challenges.map((c) => c.title)).toEqual(['Read 10 pages a day', 'Walk daily'])
+  })
+})
+
