@@ -1,5 +1,5 @@
 import type { Repo } from '../data/repo'
-import type { BadgeKey, Enrollment } from '../data/types'
+import type { BadgeKey, Enrollment, TinyStep } from '../data/types'
 import { daysBetween, type DayKey } from '../lib/time'
 import { MAX_NEW_BOOSTS_PER_DAY, pickDailyBoost } from './boost'
 import { checkNote, MAX_NOTES_PER_DAY } from './moderation'
@@ -109,6 +109,16 @@ export async function removeTinyStep(repo: Repo, stepId: string): Promise<void> 
     throw new UserError('This step repeats every day. Stop repeating it from Goals to remove it.')
   }
   await repo.deleteStep(stepId)
+}
+
+/**
+ * Puts back a step that was just removed, on the same goal and day. It gets a new id,
+ * because the repo has no undelete.
+ */
+export async function restoreRemovedStep(repo: Repo, step: TinyStep): Promise<void> {
+  const clean = step.text.trim()
+  if (!clean) throw new UserError('That step has no text to restore.')
+  await repo.addStep(step.goalId, clean, step.scheduledFor)
 }
 
 export async function moveStepToToday(repo: Repo, stepId: string, today: DayKey): Promise<void> {

@@ -98,15 +98,22 @@ describe('ChallengesPage', () => {
   it('shows three challenges to start with and reveals three more each time', async () => {
     await render()
     expect(joinButtons()).toHaveLength(3)
-    expect(container.textContent).toContain('Show 3 more (9 not shown)')
+    expect(container.textContent).toContain('Show 3 more (13 not shown)')
 
     await click(button(/^Show 3 more/))
     expect(joinButtons()).toHaveLength(6)
 
-    await click(button(/^Show 3 more/))
-    await click(button(/^Show 3 more/))
-    expect(joinButtons()).toHaveLength(12)
-    expect(buttons(/^Show .* more/)).toHaveLength(0)
+    while (buttons(/^Show .* more/).length > 0) {
+      await click(buttons(/^Show .* more/)[0])
+    }
+    expect(joinButtons()).toHaveLength(16)
+  })
+
+  it('describes challenges by their length, not only as seven-day runs', async () => {
+    await render()
+    expect(container.textContent).toContain('Challenges run for one to three weeks')
+    expect(container.textContent).not.toMatch(/seven-day/i)
+    expect(container.textContent).not.toContain('runs for seven days')
   })
 
   it('joins a challenge and moves it to Your challenges', async () => {
@@ -116,7 +123,7 @@ describe('ChallengesPage', () => {
     expect((await repo.listEnrollments()).filter((e) => e.status === 'active')).toHaveLength(1)
     // The joined one leaves the list to choose from.
     expect(joinButtons()).toHaveLength(3)
-    expect(container.textContent).toContain('Show 3 more (8 not shown)')
+    expect(container.textContent).toContain('Show 3 more (12 not shown)')
   })
 
   it('turns off every Join button at three active challenges and says why', async () => {

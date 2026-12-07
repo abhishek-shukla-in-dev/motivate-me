@@ -13,10 +13,16 @@ describe('content library', () => {
     expect(new Set(BOOSTS.map((b) => b.id)).size).toBe(100)
   })
 
-  it('ships a dozen 7-day challenges with unique ids', () => {
-    expect(CHALLENGES).toHaveLength(12)
-    expect(new Set(CHALLENGES.map((c) => c.id)).size).toBe(12)
-    expect(CHALLENGES.every((c) => c.durationDays === 7)).toBe(true)
+  it('ships challenges of one to three weeks with unique ids', () => {
+    expect(CHALLENGES).toHaveLength(16)
+    expect(new Set(CHALLENGES.map((c) => c.id)).size).toBe(16)
+    expect(CHALLENGES.every((c) => c.durationDays >= 7 && c.durationDays <= 21)).toBe(true)
+    expect(new Set(CHALLENGES.map((c) => c.durationDays))).toEqual(new Set([7, 14, 21]))
+  })
+
+  it('has a 14-day and a 21-day challenge for people who want longer runs', () => {
+    expect(CHALLENGES.filter((c) => c.durationDays === 14)).toHaveLength(2)
+    expect(CHALLENGES.filter((c) => c.durationDays === 21)).toHaveLength(2)
   })
 })
 

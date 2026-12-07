@@ -5,7 +5,7 @@ import { CarryOverCard } from '../components/CarryOverCard'
 import { suggestIdeas } from '../lib/stepIdeas'
 import { JustStartTimer } from '../components/JustStartTimer'
 import { cardClass, buttonPrimary, buttonSecondary } from '../components/ui'
-import { useApp } from '../app/appContext'
+import { useApp, type NotifyAction } from '../app/appContext'
 import type { BadgeKey } from '../data/types'
 import {
   addRepeatingStep,
@@ -15,6 +15,7 @@ import {
   moveStepToToday,
   moveStepsToToday,
   removeTinyStep,
+  restoreRemovedStep,
   requestNewBoost,
   skipOnboarding,
   startFirstWin,
@@ -27,8 +28,9 @@ import type { StarterGoal } from '../data/starterGoals'
 import { BADGE_INFO } from '../domain/progress'
 import { streakStatus } from '../domain/streaks'
 import { friendlyError } from '../lib/errors'
-import { daysBetween } from '../lib/time'
+import { daysBetween, isMonday } from '../lib/time'
 import { hideGuide, isGuideHidden } from '../lib/guideDismissal'
+import { WeeklyRecapCard } from '../components/WeeklyRecapCard'
 import { shareElementAsImage } from '../lib/shareImage'
 import { useLoader } from '../lib/useLoader'
 import type { Goal, TinyStep } from '../data/types'
@@ -182,11 +184,11 @@ export function TodayPage() {
     }
   }
 
-  async function runLeftoverAction(action: () => Promise<void>, message: string) {
+  async function runLeftoverAction(action: () => Promise<void>, message: string, undo?: NotifyAction) {
     setMovingLeftovers(true)
     try {
       await action()
-      notify(message)
+      notify(message, undo)
     } catch (error) {
       notify(friendlyError(error))
     } finally {
@@ -199,11 +201,20 @@ export function TodayPage() {
     runLeftoverAction(() => moveStepToToday(repo, id, today), 'Moved to today.')
   const handleMoveAllLeftovers = (ids: string[]) =>
     runLeftoverAction(() => moveStepsToToday(repo, ids, today), 'Moved to today.')
-  const handleLetGoLeftover = (id: string) =>
-    runLeftoverAction(() => removeTinyStep(repo, id), 'Let go. Fresh start.')
+  const handleLetGoLeftover = (id: string) => {
+    const step = leftovers.find((s) => s.id === id)
+    return runLeftoverAction(() => removeTinyStep(repo, id), 'Let go. Fresh start.', {
+      label: 'Undo',
+      run: () => {
+        if (step) return runLeftoverAction(() => restoreRemovedStep(repo, step), 'Step restored.')
+      },
+    })
+  }
 
   return (
     <>
+      {isMonday(today) && <WeeklyRecapCard />}
+
       {showCard && (
         <FirstRunCard
           pendingStepText={inFirstRun ? (nextStep?.text ?? null) : null}

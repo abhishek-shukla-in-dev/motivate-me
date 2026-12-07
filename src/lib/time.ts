@@ -38,3 +38,8 @@ export function detectTimezone(): string {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
   return tz && isValidTimezone(tz) ? tz : 'UTC'
 }
+
+/** True when the calendar day falls on a Monday. The day key is already in the user's timezone. */
+export function isMonday(day: DayKey): boolean {
+  return new Date(`${day}T00:00:00Z`).getUTCDay() === 1
+}

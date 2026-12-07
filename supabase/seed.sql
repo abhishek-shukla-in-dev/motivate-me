@@ -118,7 +118,11 @@ insert into public.challenges (id, title, description, duration_days, xp_reward)
   ('learn-15', 'Learn something for 15 minutes', 'Spend fifteen minutes on a skill or topic you are curious about, every day for a week.', 7, 100),
   ('kind-act', 'One kind act a day', 'Do one small kind thing for someone each day for a week.', 7, 90),
   ('calm-5', 'Five calm minutes', 'Sit quietly or breathe slowly for five minutes every day for a week.', 7, 80),
-  ('plan-tomorrow', 'Plan tomorrow tonight', 'Each evening, write down the one thing that matters most tomorrow, for a week.', 7, 90)
+  ('plan-tomorrow', 'Plan tomorrow tonight', 'Each evening, write down the one thing that matters most tomorrow, for a week.', 7, 90),
+  ('deep-read-14', 'Read 20 minutes a day', 'Read for twenty minutes every day for two weeks.', 14, 150),
+  ('same-bedtime-14', 'Same bedtime for two weeks', 'Go to bed at the same time every night for two weeks.', 14, 150),
+  ('move-15-21', 'Move for 15 minutes a day', 'Get your body moving for fifteen minutes every day for three weeks.', 21, 200),
+  ('three-good-21', 'Three good things, every day', 'Write down three good things from your day, every day for three weeks.', 21, 200)
 on conflict (id) do update set
   title = excluded.title,
   description = excluded.description,

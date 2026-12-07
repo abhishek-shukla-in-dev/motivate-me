@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AppContext, type AppContextValue } from '../app/appContext'
+import { AppContext, type AppContextValue, type NotifyAction } from '../app/appContext'
 import { GoalIdeas } from '../components/GoalIdeas'
 import { GOAL_IDEAS } from '../data/goalIdeas'
 import { createLocalRepo, LOCAL_STORAGE_KEY } from '../data/localRepo'
@@ -12,7 +12,7 @@ import { GoalsPage } from './GoalsPage'
 
 const TODAY = '2026-12-07'
 
-function contextFor(repo: Repo, messages: string[]): AppContextValue {
+function contextFor(repo: Repo, messages: string[], undos: NotifyAction[] = []): AppContextValue {
   return {
     repo,
     userId: 'goals-test',
@@ -21,8 +21,9 @@ function contextFor(repo: Repo, messages: string[]): AppContextValue {
     settings: { wallEnabled: true, stepIdeasEnabled: true, aiDailyGlobalLimit: 200 },
     refreshProfile: async () => {},
     refreshSettings: async () => {},
-    notify: (message: string) => {
+    notify: (message: string, action?: NotifyAction) => {
       messages.push(message)
+      if (action) undos.push(action)
     },
   }
 }
@@ -173,5 +174,88 @@ describe('GoalIdeas', () => {
     })
     await settle()
     expect(container.querySelector('[role="status"]')?.textContent).toContain('unavailable right now')
+  })
+})
+
+describe('GoalsPage undo', () => {
+  let root: Root
+  let container: HTMLDivElement
+  let repo: Repo
+  let undos: NotifyAction[]
+
+  beforeEach(() => {
+    localStorage.removeItem(LOCAL_STORAGE_KEY)
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    repo = createLocalRepo('goals-test', 'UTC')
+    undos = []
+  })
+
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+  })
+
+  async function settle() {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  }
+
+  async function render() {
+    await act(async () => {
+      root.render(
+        <AppContext.Provider value={contextFor(repo, [], undos)}>
+          <GoalsPage />
+        </AppContext.Provider>,
+      )
+    })
+    await settle()
+  }
+
+  function clickLabelled(label: string) {
+    const found = container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+    if (!found) throw new Error(`No button "${label}"`)
+    return found
+  }
+
+  it('removing a step offers Undo that puts it back', async () => {
+    const goal = await repo.createGoal('Read more')
+    await repo.addStep(goal.id, 'Read one page', TODAY)
+    await render()
+
+    await act(async () => {
+      clickLabelled('Delete: Read one page').click()
+    })
+    await settle()
+    expect(await repo.listSteps()).toHaveLength(0)
+
+    const undo = undos.at(-1)
+    expect(undo?.label).toBe('Undo')
+    await act(async () => {
+      await undo!.run()
+    })
+    await settle()
+    expect((await repo.listSteps()).map((s) => s.text)).toEqual(['Read one page'])
+  })
+
+  it('archiving a goal offers Undo that restores it', async () => {
+    await repo.createGoal('Read more')
+    await render()
+
+    await act(async () => {
+      clickLabelled('Archive goal: Read more').click()
+    })
+    await settle()
+    expect(await repo.listGoals()).toHaveLength(0)
+
+    const undo = undos.at(-1)
+    expect(undo?.label).toBe('Undo')
+    await act(async () => {
+      await undo!.run()
+    })
+    await settle()
+    expect((await repo.listGoals()).map((g) => g.title)).toEqual(['Read more'])
   })
 })

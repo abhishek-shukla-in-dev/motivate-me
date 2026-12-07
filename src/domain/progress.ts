@@ -33,7 +33,7 @@ export interface BadgeStats {
 export const BADGE_INFO: Record<BadgeKey, { label: string; description: string }> = {
   first_step: { label: 'First Step', description: 'Completed your first tiny step.' },
   streak_3: { label: 'On a Roll', description: 'Completed tiny steps 3 days in a row.' },
-  challenge_complete: { label: 'Challenger', description: 'Finished a 7-day challenge.' },
+  challenge_complete: { label: 'Challenger', description: 'Finished a challenge.' },
   first_note: { label: 'Cheerleader', description: 'Posted your first note on the wall.' },
   collector: { label: 'Collector', description: 'Favorited 5 boosts.' },
 }

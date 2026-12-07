@@ -65,7 +65,7 @@ export function ChallengesPage() {
   return (
     <>
       <p className="text-sm text-slate-700">
-        Seven-day challenges. Check in once a day to earn XP. Finish all seven for a bonus. You can be in up to{' '}
+        Challenges run for one to three weeks. Check in once a day to earn XP, and finish one for a bonus. You can be in up to{' '}
         {MAX_ACTIVE_CHALLENGES} at a time.
       </p>
 
@@ -136,7 +136,7 @@ export function ChallengesPage() {
 
       <div className={`${cardClass} text-sm text-slate-600`}>
         <p>
-          A challenge runs for seven days from the day you join. Missed days cannot be made up, but you can join
+          A challenge runs for its full length from the day you join. Missed days cannot be made up, but you can join
           again any time for a fresh run.
         </p>
       </div>

@@ -17,6 +17,7 @@ import {
   postCheerNote,
   removeTinyStep,
   renameGoalTitle,
+  restoreRemovedStep,
   reportCheerNote,
   sendFeedback,
   requestNewBoost,
@@ -286,6 +287,20 @@ describe('managing steps and goals', () => {
     const step = await newGoalStep(repo)
     await removeTinyStep(repo, step.id)
     expect(await repo.listSteps()).toHaveLength(0)
+  })
+
+  it('restores a removed step with the same text, goal and day', async () => {
+    const repo = freshRepo()
+    const step = await newGoalStep(repo, '2026-12-05')
+    await removeTinyStep(repo, step.id)
+    expect(await repo.listSteps()).toHaveLength(0)
+
+    await restoreRemovedStep(repo, step)
+    const [back] = await repo.listSteps()
+    expect(back.text).toBe(step.text)
+    expect(back.goalId).toBe(step.goalId)
+    expect(back.scheduledFor).toBe('2026-12-05')
+    expect(back.completedAt).toBeFalsy()
   })
 
   it('never edits, removes or moves a finished step', async () => {

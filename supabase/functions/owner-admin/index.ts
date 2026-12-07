@@ -131,8 +131,13 @@ Deno.serve(async (req) => {
         console.error('unblock failed', error.message)
         return json({ error: 'Could not unblock that account. Try again.' }, 500)
       }
-      await audit('unblock')
-      return json({ ok: true })
+      // The notes the block hid come back. Notes a moderator hid stay hidden.
+      const { data: shown, error: showError } = await caller.rpc('owner_restore_account_notes', {
+        p_user_id: userId,
+      })
+      if (showError) console.error('restoring notes failed', showError.message)
+      await audit('unblock', { notes_shown: Number(shown ?? 0) })
+      return json({ ok: true, notesShown: Number(shown ?? 0) })
     }
 
     case 'delete': {

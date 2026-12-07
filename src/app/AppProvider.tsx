@@ -8,9 +8,11 @@ import { friendlyError } from '../lib/errors'
 import { supabase } from '../lib/supabase'
 import { loadReminderSettings, saveReminderSettings, shouldFireReminder } from '../lib/reminders'
 import { dayKeyFor, detectTimezone } from '../lib/time'
-import { AppContext, type AppContextValue } from './appContext'
+import { AppContext, type AppContextValue, type NotifyAction } from './appContext'
 
 const TOAST_MS = 3500
+/** Long enough to read and tap Undo. */
+const ACTION_TOAST_MS = 6000
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const { mode, userId } = useAuth()
@@ -25,10 +27,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [now, setNow] = useState(() => new Date())
-  const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
+  const [toast, setToast] = useState<{ id: number; message: string; action?: NotifyAction } | null>(null)
 
-  const notify = useCallback((message: string) => {
-    setToast({ id: Date.now(), message })
+  const notify = useCallback((message: string, action?: NotifyAction) => {
+    setToast({ id: Date.now(), message, action })
   }, [])
 
   // Keep "today" fresh once a minute.
@@ -39,7 +41,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!toast) return
-    const timer = window.setTimeout(() => setToast(null), TOAST_MS)
+    const timer = window.setTimeout(() => setToast(null), toast.action ? ACTION_TOAST_MS : TOAST_MS)
     return () => window.clearTimeout(timer)
   }, [toast])
 
@@ -102,9 +104,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
       {children}
       <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
         {toast && (
-          <p key={toast.id} className="rounded-xl bg-slate-900 px-4 py-2 text-sm text-white shadow-lg">
-            {toast.message}
-          </p>
+          <div
+            key={toast.id}
+            className="pointer-events-auto flex items-center gap-3 rounded-xl bg-slate-900 px-4 py-2 text-sm text-white shadow-lg"
+          >
+            <p>{toast.message}</p>
+            {toast.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  const { run } = toast.action!
+                  setToast(null)
+                  void run()
+                }}
+                className="font-semibold text-indigo-200 underline underline-offset-2 hover:text-white"
+              >
+                {toast.action.label}
+              </button>
+            )}
+          </div>
         )}
       </div>
     </AppContext.Provider>

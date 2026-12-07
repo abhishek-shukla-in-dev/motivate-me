@@ -4,7 +4,7 @@ import { GoalIdeas } from '../components/GoalIdeas'
 import { InlineTextEdit } from '../components/InlineTextEdit'
 import { StepManageRow } from '../components/StepManageRow'
 import { buttonPrimary, buttonSecondary, cardClass, inputClass } from '../components/ui'
-import { useApp } from '../app/appContext'
+import { useApp, type NotifyAction } from '../app/appContext'
 import type { GoalIdea } from '../data/goalIdeas'
 import {
   addRepeatingStep,
@@ -12,6 +12,7 @@ import {
   editTinyStep,
   moveStepToToday,
   removeTinyStep,
+  restoreRemovedStep,
   renameGoalTitle,
   startFirstWin,
 } from '../domain/actions'
@@ -19,6 +20,7 @@ import { friendlyError } from '../lib/errors'
 import { askForGoalIdeas } from '../lib/goalIdeas'
 import { suggestIdeas } from '../lib/stepIdeas'
 import { useLoader } from '../lib/useLoader'
+import type { TinyStep } from '../data/types'
 
 export function GoalsPage() {
   const { repo, settings, today, refreshProfile, notify } = useApp()
@@ -45,11 +47,19 @@ export function GoalsPage() {
   const repeating = data?.repeating ?? []
 
   /** Runs a change, tells the user how it went, and refreshes the list. Returns whether it worked. */
-  async function attempt(change: () => Promise<void>, success?: string): Promise<boolean> {
+  /** Removes a step and offers a few seconds to take it back. */
+  function removeStepWithUndo(step: TinyStep) {
+    return attempt(() => removeTinyStep(repo, step.id), 'Step removed.', {
+      label: 'Undo',
+      run: () => attempt(() => restoreRemovedStep(repo, step), 'Step restored.'),
+    })
+  }
+
+  async function attempt(change: () => Promise<void>, success?: string, undo?: NotifyAction): Promise<boolean> {
     try {
       await change()
       reload()
-      if (success) notify(success)
+      if (success) notify(success, undo)
       return true
     } catch (error) {
       notify(friendlyError(error))
@@ -159,7 +169,12 @@ export function GoalsPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => attempt(() => repo.archiveGoal(goal.id), 'Goal archived. You can restore it below.')}
+                      onClick={() =>
+                        attempt(() => repo.archiveGoal(goal.id), 'Goal archived. You can restore it below.', {
+                          label: 'Undo',
+                          run: () => attempt(() => repo.restoreGoal(goal.id), 'Goal restored.'),
+                        })
+                      }
                       className={buttonSecondary}
                       aria-label={`Archive goal: ${goal.title}`}
                     >
@@ -205,7 +220,7 @@ export function GoalsPage() {
                   step={step}
                   today={today}
                   onEdit={(id, text) => attempt(() => editTinyStep(repo, id, text), 'Step updated.')}
-                  onDelete={(id) => attempt(() => removeTinyStep(repo, id), 'Step removed.')}
+                  onDelete={() => removeStepWithUndo(step)}
                   onMoveToToday={(id) => attempt(() => moveStepToToday(repo, id, today), 'Moved to today.')}
                 />
               ))}

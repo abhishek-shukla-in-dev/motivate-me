@@ -1,6 +1,6 @@
 import type { Challenge } from './types'
 
-/** Seeded 7-day challenges. Shared by local mode and the Supabase seed. */
+/** Seeded challenges, from one to three weeks long. Shared by local mode and the Supabase seed. */
 export const CHALLENGES: Challenge[] = [
   {
     id: 'read-10',
@@ -85,5 +85,33 @@ export const CHALLENGES: Challenge[] = [
     description: 'Each evening, write down the one thing that matters most tomorrow, for a week.',
     durationDays: 7,
     xpReward: 90,
+  },
+  {
+    id: 'deep-read-14',
+    title: 'Read 20 minutes a day',
+    description: 'Read for twenty minutes every day for two weeks.',
+    durationDays: 14,
+    xpReward: 150,
+  },
+  {
+    id: 'same-bedtime-14',
+    title: 'Same bedtime for two weeks',
+    description: 'Go to bed at the same time every night for two weeks.',
+    durationDays: 14,
+    xpReward: 150,
+  },
+  {
+    id: 'move-15-21',
+    title: 'Move for 15 minutes a day',
+    description: 'Get your body moving for fifteen minutes every day for three weeks.',
+    durationDays: 21,
+    xpReward: 200,
+  },
+  {
+    id: 'three-good-21',
+    title: 'Three good things, every day',
+    description: 'Write down three good things from your day, every day for three weeks.',
+    durationDays: 21,
+    xpReward: 200,
   },
 ]

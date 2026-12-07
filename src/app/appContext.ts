@@ -3,6 +3,12 @@ import type { Repo } from '../data/repo'
 import type { AppSettings, Profile } from '../data/types'
 import type { DayKey } from '../lib/time'
 
+/** A button shown beside a message, such as Undo. Runs once, then the message goes away. */
+export interface NotifyAction {
+  label: string
+  run: () => unknown
+}
+
 export interface AppContextValue {
   repo: Repo
   userId: string
@@ -13,8 +19,8 @@ export interface AppContextValue {
   settings: AppSettings
   refreshProfile: () => Promise<void>
   refreshSettings: () => Promise<void>
-  /** Shows a short, polite status message. */
-  notify: (message: string) => void
+  /** Shows a short, polite status message. An optional action (for example Undo) stays a little longer. */
+  notify: (message: string, action?: NotifyAction) => void
 }
 
 export const AppContext = createContext<AppContextValue | null>(null)
