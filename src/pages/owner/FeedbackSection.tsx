@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../../app/appContext'
-import { cardClass, inputClass } from '../../components/ui'
+import { OwnerSection } from './OwnerSection'
+import { inputClass } from '../../components/ui'
 import type { FeedbackStatus } from '../../data/types'
 import { friendlyError } from '../../lib/errors'
 import { useLoader } from '../../lib/useLoader'
@@ -22,11 +23,8 @@ export function FeedbackSection() {
   const shown = data?.filter((item) => filter === 'all' || item.status === filter)
 
   return (
-    <section aria-labelledby="feedback-list-heading" className={`${cardClass} space-y-4`}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="feedback-list-heading" className="text-lg font-semibold text-slate-900">
-          Feedback
-        </h2>
+    <OwnerSection title="Feedback">
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <select
           className={`${inputClass} w-auto`}
           value={filter}
@@ -73,6 +71,6 @@ export function FeedbackSection() {
           </li>
         ))}
       </ul>
-    </section>
+    </OwnerSection>
   )
 }

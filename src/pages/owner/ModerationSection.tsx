@@ -1,6 +1,7 @@
 import { useApp } from '../../app/appContext'
+import { OwnerSection } from './OwnerSection'
 import { ConfirmButton } from '../../components/ConfirmButton'
-import { buttonSecondary, cardClass } from '../../components/ui'
+import { buttonSecondary } from '../../components/ui'
 import { friendlyError } from '../../lib/errors'
 import { useLoader } from '../../lib/useLoader'
 import { runOwnerAction } from './runOwnerAction'
@@ -21,15 +22,10 @@ export function ModerationSection() {
   const options = (success: string) => ({ success, notify, reload })
 
   return (
-    <section aria-labelledby="moderation-heading" className={`${cardClass} space-y-4`}>
-      <div className="space-y-1">
-        <h2 id="moderation-heading" className="text-lg font-semibold text-slate-900">
-          Wall moderation
-        </h2>
-        <p className="text-sm text-slate-600">
+    <OwnerSection title="Wall moderation">
+      <p className="text-sm text-slate-600">
           Reported and hidden notes. Hiding takes a note off the wall. Showing it again clears its reports.
         </p>
-      </div>
 
       {data === undefined && <p className="text-sm text-slate-600">Loading...</p>}
       {data?.length === 0 && <p className="text-sm text-slate-600">No reported or hidden notes.</p>}
@@ -73,6 +69,6 @@ export function ModerationSection() {
           </li>
         ))}
       </ul>
-    </section>
+    </OwnerSection>
   )
 }

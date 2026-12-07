@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useApp } from '../../app/appContext'
+import { OwnerSection } from './OwnerSection'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { InlineTextEdit } from '../../components/InlineTextEdit'
-import { buttonSecondary, cardClass } from '../../components/ui'
+import { buttonSecondary } from '../../components/ui'
 import { friendlyError } from '../../lib/errors'
 import { useLoader } from '../../lib/useLoader'
 import { runOwnerAction } from './runOwnerAction'
@@ -53,16 +54,11 @@ export function AccountsSection() {
   }
 
   return (
-    <section aria-labelledby="accounts-heading" className={`${cardClass} space-y-4`}>
-      <div className="space-y-1">
-        <h2 id="accounts-heading" className="text-lg font-semibold text-slate-900">
-          Accounts
-        </h2>
-        <p className="text-sm text-slate-600">
+    <OwnerSection title="Accounts">
+      <p className="text-sm text-slate-600">
           Names and counts only. Blocking signs the person out and hides their wall notes. Deleting removes their
           account and data for good. Export gives a copy of their data first.
         </p>
-      </div>
 
       {data === undefined && <p className="text-sm text-slate-600">Loading...</p>}
       {data?.length === 0 && <p className="text-sm text-slate-600">No accounts yet.</p>}
@@ -147,6 +143,6 @@ export function AccountsSection() {
           </li>
         ))}
       </ul>
-    </section>
+    </OwnerSection>
   )
 }

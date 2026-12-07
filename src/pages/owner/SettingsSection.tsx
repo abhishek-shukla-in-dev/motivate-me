@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../../app/appContext'
-import { buttonPrimary, buttonSecondary, cardClass, inputClass } from '../../components/ui'
+import { OwnerSection } from './OwnerSection'
+import { buttonPrimary, buttonSecondary, inputClass } from '../../components/ui'
 import type { SettingKey } from '../../data/owner'
 import { friendlyError } from '../../lib/errors'
 import { useLoader } from '../../lib/useLoader'
@@ -47,13 +48,8 @@ export function SettingsSection() {
   const usage = data?.usage
 
   return (
-    <section aria-labelledby="settings-heading" className={`${cardClass} space-y-5`}>
-      <div className="space-y-1">
-        <h2 id="settings-heading" className="text-lg font-semibold text-slate-900">
-          Switches and AI
-        </h2>
-        <p className="text-sm text-slate-600">Changes take effect straight away. Nothing needs a new release.</p>
-      </div>
+    <OwnerSection title="Switches and AI">
+      <p className="text-sm text-slate-600">Changes take effect straight away. Nothing needs a new release.</p>
 
       {settings && (
         <ul className="divide-y divide-slate-100 text-sm">
@@ -138,6 +134,6 @@ export function SettingsSection() {
           </p>
         </div>
       )}
-    </section>
+    </OwnerSection>
   )
 }

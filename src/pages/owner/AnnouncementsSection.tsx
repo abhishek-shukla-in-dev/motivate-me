@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useApp } from '../../app/appContext'
+import { OwnerSection } from './OwnerSection'
 import { ConfirmButton } from '../../components/ConfirmButton'
-import { buttonPrimary, cardClass, inputClass } from '../../components/ui'
+import { buttonPrimary, inputClass } from '../../components/ui'
 import { friendlyError } from '../../lib/errors'
 import { useLoader } from '../../lib/useLoader'
 import { runOwnerAction } from './runOwnerAction'
@@ -58,16 +59,11 @@ export function AnnouncementsSection() {
   }
 
   return (
-    <section aria-labelledby="announcements-heading" className={`${cardClass} space-y-4`}>
-      <div className="space-y-1">
-        <h2 id="announcements-heading" className="text-lg font-semibold text-slate-900">
-          Announcements
-        </h2>
-        <p className="text-sm text-slate-600">
+    <OwnerSection title="Announcements">
+      <p className="text-sm text-slate-600">
           A short banner for everyone signed in. Each person can dismiss it on their own device. Publishing a new one
           replaces nothing: the newest appears first.
         </p>
-      </div>
 
       <form onSubmit={handlePublish} className="space-y-2">
         <label className="block space-y-1 text-sm text-slate-700">
@@ -123,6 +119,6 @@ export function AnnouncementsSection() {
           </li>
         ))}
       </ul>
-    </section>
+    </OwnerSection>
   )
 }

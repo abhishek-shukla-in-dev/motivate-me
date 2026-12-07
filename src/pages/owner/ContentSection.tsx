@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useApp } from '../../app/appContext'
-import { buttonPrimary, buttonSecondary, cardClass, inputClass } from '../../components/ui'
+import { OwnerSection } from './OwnerSection'
+import { buttonPrimary, buttonSecondary, inputClass } from '../../components/ui'
 import type { OwnerBoost, OwnerChallenge } from '../../data/owner'
 import { friendlyError } from '../../lib/errors'
 import { useLoader } from '../../lib/useLoader'
@@ -35,16 +36,11 @@ export function ContentSection() {
   const options = (success: string) => ({ success, notify, reload })
 
   return (
-    <section aria-labelledby="content-heading" className={`${cardClass} space-y-5`}>
-      <div className="space-y-1">
-        <h2 id="content-heading" className="text-lg font-semibold text-slate-900">
-          Boosts and challenges
-        </h2>
-        <p className="text-sm text-slate-600">
+    <OwnerSection title="Boosts and challenges">
+      <p className="text-sm text-slate-600">
           Retire an item to stop offering it. Nothing is deleted. Running challenges keep their original length and
           reward, and saved favorites stay saved.
         </p>
-      </div>
 
       {editing?.kind === 'boost' && (
         <BoostEditor
@@ -157,7 +153,7 @@ export function ContentSection() {
           ))}
         </ul>
       </div>
-    </section>
+    </OwnerSection>
   )
 }
 

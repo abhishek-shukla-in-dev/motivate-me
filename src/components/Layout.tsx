@@ -24,7 +24,7 @@ export function Layout() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
   const [dismissed, setDismissed] = useState<Set<number>>(() => loadDismissedAnnouncements())
 
-  // The owner gets an extra "Friends" link. Anyone else sees nothing new.
+  // The owner gets an extra "Admin" link. Anyone else sees nothing new.
   useEffect(() => {
     let active = true
     repo
@@ -57,7 +57,7 @@ export function Layout() {
   }, [repo])
   const banner = announcements.find((a) => !dismissed.has(a.id))
 
-  const navItems = isOwner ? [...NAV_ITEMS, { to: '/owner', label: 'Friends' }] : NAV_ITEMS
+  const navItems = isOwner ? [...NAV_ITEMS, { to: '/owner', label: 'Admin' }] : NAV_ITEMS
 
   return (
     <div className="min-h-dvh bg-gradient-to-b from-amber-50 via-rose-50 to-indigo-100 text-slate-800">

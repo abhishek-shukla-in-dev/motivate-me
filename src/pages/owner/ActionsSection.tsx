@@ -1,5 +1,5 @@
 import { useApp } from '../../app/appContext'
-import { cardClass } from '../../components/ui'
+import { OwnerSection } from './OwnerSection'
 import type { OwnerAction } from '../../data/owner'
 import { friendlyError } from '../../lib/errors'
 import { useLoader } from '../../lib/useLoader'
@@ -37,13 +37,8 @@ export function ActionsSection() {
   )
 
   return (
-    <section aria-labelledby="actions-heading" className={`${cardClass} space-y-4`}>
-      <div className="space-y-1">
-        <h2 id="actions-heading" className="text-lg font-semibold text-slate-900">
-          Recent owner actions
-        </h2>
-        <p className="text-sm text-slate-600">The last 50 changes made from this page, newest first.</p>
-      </div>
+    <OwnerSection title="Recent owner actions">
+      <p className="text-sm text-slate-600">The last 50 changes made from this page, newest first.</p>
 
       {data === undefined && <p className="text-sm text-slate-600">Loading...</p>}
       {data?.length === 0 && <p className="text-sm text-slate-600">Nothing yet.</p>}
@@ -55,7 +50,7 @@ export function ActionsSection() {
           </li>
         ))}
       </ul>
-    </section>
+    </OwnerSection>
   )
 }
 

@@ -402,6 +402,24 @@ describe('OwnerPage', () => {
     expect(container.textContent).toContain('Blocked an account')
     expect(container.textContent).toContain('Changed a switch: wall_enabled is now false')
   })
+
+  it('shows each area as a folding card: Friends open, the rest closed', async () => {
+    await render(repoFor(true, [{ displayName: 'Asha', lastActiveDay: TODAY, stepsLast7: 1, daysActiveLast7: 1, xp: 10 }]))
+    const cards = [...container.querySelectorAll('details')]
+    expect(cards.length).toBeGreaterThanOrEqual(8)
+    const open = cards.filter((card) => card.open)
+    expect(open).toHaveLength(1)
+    expect(open[0].querySelector('h2')?.textContent).toBe('Friends this week')
+    const moderation = cards.find((card) => card.querySelector('h2')?.textContent === 'Wall moderation')
+    expect(moderation?.open).toBe(false)
+    // Closed cards keep their content in the page, so nothing is lost by folding.
+    expect(moderation?.textContent).toContain('No reported or hidden notes.')
+  })
+
+  it('titles the page Admin', async () => {
+    await render(repoFor(true))
+    expect(container.querySelector('h1')?.textContent).toBe('Admin')
+  })
 })
 
 function typeInto(el: HTMLInputElement | HTMLTextAreaElement, value: string) {

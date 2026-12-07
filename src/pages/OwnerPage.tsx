@@ -10,6 +10,7 @@ import { AnnouncementsSection } from './owner/AnnouncementsSection'
 import { ContentSection } from './owner/ContentSection'
 import { FeedbackSection } from './owner/FeedbackSection'
 import { ModerationSection } from './owner/ModerationSection'
+import { OwnerSection } from './owner/OwnerSection'
 import { SettingsSection } from './owner/SettingsSection'
 
 function lastActiveLabel(day: DayKey | null, today: DayKey): string {
@@ -24,6 +25,8 @@ function lastActiveLabel(day: DayKey | null, today: DayKey): string {
  * Owner only. The server refuses to return anything to other people, so this
  * page is just the view. Every section shows counts, names or the content users
  * posted publicly. It never shows goal or step text.
+ *
+ * Each area is a folding card. Friends starts open; the rest start closed.
  */
 export function OwnerPage() {
   const { repo, today, notify } = useApp()
@@ -47,17 +50,14 @@ export function OwnerPage() {
   if (friends === undefined) return <p className="text-center text-slate-600">Loading...</p>
 
   return (
-    <>
-      <section aria-labelledby="friends-heading" className={`${cardClass} space-y-4`}>
-        <div className="space-y-1">
-          <h1 id="friends-heading" className="text-xl font-semibold text-slate-900">
-            Friends this week
-          </h1>
-          <p className="text-sm text-slate-600">
-            Only you can see this. It shows display names and counts for the last 7 days. It never shows goal,
-            step or note text.
-          </p>
-        </div>
+    <div className="space-y-4">
+      <h1 className="text-2xl font-semibold text-indigo-900">Admin</h1>
+
+      <OwnerSection title="Friends this week" defaultOpen>
+        <p className="text-sm text-slate-600">
+          Only you can see this. It shows display names and counts for the last 7 days. It never shows goal, step or
+          note text.
+        </p>
         {friends.length === 0 && <p className="text-sm text-slate-600">No other accounts yet.</p>}
         <ul className="divide-y divide-slate-100">
           {friends.map((friend) => (
@@ -70,7 +70,7 @@ export function OwnerPage() {
             </li>
           ))}
         </ul>
-      </section>
+      </OwnerSection>
 
       <SettingsSection />
       <AnnouncementsSection />
@@ -78,8 +78,7 @@ export function OwnerPage() {
       <AccountsSection />
       <ContentSection />
       <FeedbackSection />
-
       <ActionsSection />
-    </>
+    </div>
   )
 }
