@@ -13,17 +13,27 @@ import {
   moveStepToToday,
   removeTinyStep,
   restoreRemovedStep,
+  finishGoal,
   renameGoalTitle,
+  setGoalTargetDay,
   startFirstWin,
 } from '../domain/actions'
+import { describeTarget } from '../domain/goalTarget'
+import { BADGE_INFO } from '../domain/progress'
 import { friendlyError } from '../lib/errors'
 import { askForGoalIdeas } from '../lib/goalIdeas'
 import { suggestIdeas } from '../lib/stepIdeas'
 import { useLoader } from '../lib/useLoader'
-import type { TinyStep } from '../data/types'
+import type { BadgeKey, Goal, TinyStep } from '../data/types'
+import { dayKeyFor, formatDay } from '../lib/time'
+
+/** The day a goal was finished, as the person saw it: "Dec 7". */
+function finishedOn(completedAt: string | null, timezone: string): string {
+  return formatDay(dayKeyFor(new Date(completedAt ?? 0), timezone))
+}
 
 export function GoalsPage() {
-  const { repo, settings, today, refreshProfile, notify } = useApp()
+  const { repo, settings, today, profile, refreshProfile, notify } = useApp()
   const [title, setTitle] = useState('')
   const [renamingId, setRenamingId] = useState<string | null>(null)
 
@@ -42,7 +52,8 @@ export function GoalsPage() {
   )
 
   const goals = data?.goals ?? []
-  const archived = data?.archived ?? []
+  const archived = (data?.archived ?? []).filter((g) => g.completedAt === null)
+  const finished = (data?.archived ?? []).filter((g) => g.completedAt !== null)
   const steps = data?.steps ?? []
   const repeating = data?.repeating ?? []
 
@@ -82,6 +93,27 @@ export function GoalsPage() {
     return attempt(async () => {
       await startFirstWin(repo, idea, today)
     }, 'Goal created with a first step for today.')
+  }
+
+  function handleTarget(goalId: string, value: string) {
+    return attempt(
+      () => setGoalTargetDay(repo, goalId, value === '' ? null : value, today),
+      value === '' ? 'Target day cleared.' : 'Target day saved.',
+    )
+  }
+
+  /** Marks a goal done, says so warmly, and offers to take it back. */
+  async function handleFinish(goal: Goal) {
+    let badges: BadgeKey[] = []
+    const worked = await attempt(async () => {
+      badges = await finishGoal(repo, goal.id, today)
+    })
+    if (!worked) return
+    const earned = badges.map((key) => BADGE_INFO[key].label)
+    notify(earned.length > 0 ? `Goal done. You earned ${earned.join(', ')}!` : 'Goal done. Well finished.', {
+      label: 'Undo',
+      run: () => attempt(() => repo.restoreGoal(goal.id), 'Goal reopened.'),
+    })
   }
 
   function handleAddStep(goalId: string, text: string, repeat: boolean) {
@@ -156,6 +188,7 @@ export function GoalsPage() {
                     </h2>
                     <p className="text-sm text-slate-600">
                       {done} of {goalSteps.length} steps done
+                      {goal.targetDay && `. ${describeTarget(goal.targetDay, today)}.`}
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-2">
@@ -180,8 +213,38 @@ export function GoalsPage() {
                     >
                       Archive
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => handleFinish(goal)}
+                      className={buttonSecondary}
+                      aria-label={`Mark goal done: ${goal.title}`}
+                    >
+                      Mark done
+                    </button>
                   </div>
                 </>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
+              <label htmlFor={`target-${goal.id}`}>Target date (optional)</label>
+              <input
+                id={`target-${goal.id}`}
+                type="date"
+                value={goal.targetDay ?? ''}
+                min={today}
+                onChange={(e) => handleTarget(goal.id, e.target.value)}
+                className={`${inputClass} w-auto`}
+              />
+              {goal.targetDay && (
+                <button
+                  type="button"
+                  onClick={() => handleTarget(goal.id, '')}
+                  className={`${buttonSecondary} px-3 py-1 text-xs`}
+                  aria-label={`Clear target date: ${goal.title}`}
+                >
+                  Clear
+                </button>
               )}
             </div>
 
@@ -228,6 +291,38 @@ export function GoalsPage() {
           </section>
         )
       })}
+
+      {finished.length > 0 && (
+        <details className={cardClass}>
+          <summary className="cursor-pointer text-sm font-medium text-slate-800">
+            Completed goals ({finished.length})
+          </summary>
+          <ul className="mt-3 space-y-2">
+            {finished.map((goal) => (
+              <li
+                key={goal.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm"
+              >
+                <span className="min-w-0 text-slate-800">
+                  {goal.title}
+                  <span className="text-slate-600">
+                    {' '}
+                    (finished {finishedOn(goal.completedAt, profile.timezone)})
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => attempt(() => repo.restoreGoal(goal.id), 'Goal reopened.')}
+                  className={`${buttonSecondary} px-3 py-1 text-xs`}
+                  aria-label={`Reopen goal: ${goal.title}`}
+                >
+                  Reopen
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {archived.length > 0 && (
         <details className={cardClass}>

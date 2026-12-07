@@ -66,6 +66,42 @@ export function describeRepoContract(name: string, makeRepo: () => Promise<Repo>
       expect((await repo.listArchivedGoals()).some((g) => g.id === goal.id)).toBe(false)
     })
 
+    it('sets, changes and clears a goal target day', async () => {
+      const goal = await repo.createGoal('Dated goal')
+      expect(goal.targetDay).toBeNull()
+      expect(goal.completedAt).toBeNull()
+
+      await repo.setGoalTarget(goal.id, '2030-03-01')
+      expect((await repo.listGoals()).find((g) => g.id === goal.id)?.targetDay).toBe('2030-03-01')
+      await repo.setGoalTarget(goal.id, '2030-04-02')
+      expect((await repo.listGoals()).find((g) => g.id === goal.id)?.targetDay).toBe('2030-04-02')
+      await repo.setGoalTarget(goal.id, null)
+      expect((await repo.listGoals()).find((g) => g.id === goal.id)?.targetDay).toBeNull()
+    })
+
+    it('marks a goal done, keeps the first finish time, and reopens it', async () => {
+      const goal = await repo.createGoal('Finish me')
+      await repo.completeGoal(goal.id)
+      expect((await repo.listGoals()).some((g) => g.id === goal.id)).toBe(false)
+      const done = (await repo.listArchivedGoals()).find((g) => g.id === goal.id)
+      expect(done?.archived).toBe(true)
+      expect(done?.completedAt).toBeTruthy()
+
+      await repo.completeGoal(goal.id)
+      expect((await repo.listArchivedGoals()).find((g) => g.id === goal.id)?.completedAt).toBe(done?.completedAt)
+
+      await repo.restoreGoal(goal.id)
+      const reopened = (await repo.listGoals()).find((g) => g.id === goal.id)
+      expect(reopened?.archived).toBe(false)
+      expect(reopened?.completedAt).toBeNull()
+    })
+
+    it('puts a goal away without marking it done', async () => {
+      const goal = await repo.createGoal('Just archived')
+      await repo.archiveGoal(goal.id)
+      expect((await repo.listArchivedGoals()).find((g) => g.id === goal.id)?.completedAt).toBeNull()
+    })
+
     it('adds, edits, moves and removes an unfinished step', async () => {
       const goal = await repo.createGoal('Step goal')
       const step = await repo.addStep(goal.id, 'Open the doc', day)

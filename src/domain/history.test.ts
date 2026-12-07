@@ -13,7 +13,7 @@ const step = (id: string, day: string, goalId = 'g1', done = true): TinyStep => 
   completedAt: done ? `${day}T10:00:00Z` : null,
 })
 const checkin = (day: string, n = 1): Checkin => ({ enrollmentId: 'e1', dayNumber: n, dayKey: day })
-const goal = (id: string, title: string): Goal => ({ id, title, archived: false, createdAt: '2026-01-01T00:00:00Z' })
+const goal = (id: string, title: string): Goal => ({ id, title, archived: false, createdAt: '2026-01-01T00:00:00Z', targetDay: null, completedAt: null })
 
 function build(overrides: Partial<HistoryInput> = {}) {
   return buildHistory({ today: TODAY, steps: [], checkins: [], goals: [], archivedGoals: [], ...overrides })
@@ -139,7 +139,7 @@ describe('buildHistory: steps by goal', () => {
   it('lists goals by finished steps, most first, then by title, with archived ones marked', () => {
     const history = build({
       goals: [goal('g1', 'Read'), goal('g2', 'Walk'), goal('g3', 'Alpha')],
-      archivedGoals: [goal('g4', 'Old project')],
+      archivedGoals: [goal('g4', 'Old project'), { ...goal('g5', 'Shipped'), archived: true, completedAt: '2026-12-01T10:00:00Z' }],
       steps: [
         step('a', '2026-12-01', 'g1'),
         step('b', '2026-12-02', 'g1'),
@@ -150,10 +150,11 @@ describe('buildHistory: steps by goal', () => {
       ],
     })
     expect(history.goals).toEqual([
-      { goalId: 'g4', title: 'Old project', archived: true, stepsDone: 2 },
-      { goalId: 'g1', title: 'Read', archived: false, stepsDone: 2 },
-      { goalId: 'g2', title: 'Walk', archived: false, stepsDone: 1 },
-      { goalId: 'g3', title: 'Alpha', archived: false, stepsDone: 0 },
+      { goalId: 'g4', title: 'Old project', status: 'archived', stepsDone: 2 },
+      { goalId: 'g1', title: 'Read', status: 'active', stepsDone: 2 },
+      { goalId: 'g2', title: 'Walk', status: 'active', stepsDone: 1 },
+      { goalId: 'g3', title: 'Alpha', status: 'active', stepsDone: 0 },
+      { goalId: 'g5', title: 'Shipped', status: 'done', stepsDone: 0 },
     ])
   })
 

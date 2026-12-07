@@ -13,6 +13,15 @@ export function dayKeyFor(date: Date, timezone: string): DayKey {
   return `${get('year')}-${get('month')}-${get('day')}`
 }
 
+/** Formats a YYYY-MM-DD day as "Nov 30". UTC keeps the date from shifting. */
+export function formatDay(day: DayKey): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
 export function addDays(day: DayKey, amount: number): DayKey {
   const date = new Date(`${day}T00:00:00Z`)
   date.setUTCDate(date.getUTCDate() + amount)

@@ -1,6 +1,7 @@
 import type { Repo } from '../data/repo'
 import type { BadgeKey, Enrollment, TinyStep } from '../data/types'
 import { daysBetween, type DayKey } from '../lib/time'
+import { isRealDay, MAX_TARGET_DAYS_AHEAD } from './goalTarget'
 import { MAX_NEW_BOOSTS_PER_DAY, pickDailyBoost } from './boost'
 import { checkNote, MAX_NOTES_PER_DAY } from './moderation'
 import { earnedBadgeKeys, type BadgeStats, XP } from './progress'
@@ -157,6 +158,30 @@ export async function renameGoalTitle(repo: Repo, goalId: string, title: string)
   await repo.renameGoal(goalId, clean)
 }
 
+/** Sets the day a goal should be reached by, or clears it with null. Past days are refused. */
+export async function setGoalTargetDay(repo: Repo, goalId: string, day: DayKey | null, today: DayKey): Promise<void> {
+  if (day !== null) {
+    if (!isRealDay(day)) throw new UserError('Pick a real date.')
+    if (day < today) throw new UserError('Pick today or a later day.')
+    if (daysBetween(today, day) > MAX_TARGET_DAYS_AHEAD) {
+      throw new UserError('Pick a day within the next three years.')
+    }
+  }
+  await repo.setGoalTarget(goalId, day)
+}
+
+/**
+ * Marks an active goal done and returns any badges that earned. It earns no XP: restoring
+ * and finishing a goal again would otherwise be a way to farm it. The one-time badge cannot be.
+ */
+export async function finishGoal(repo: Repo, goalId: string, today: DayKey): Promise<BadgeKey[]> {
+  const goal = (await repo.listGoals()).find((g) => g.id === goalId)
+  if (!goal) throw new UserError('That goal is not active.')
+  await repo.completeGoal(goalId)
+  await repo.trackEvent('goal_completed')
+  return syncBadges(repo, today)
+}
+
 export async function completeTinyStep(repo: Repo, stepId: string, today: DayKey) {
   const step = (await repo.listSteps()).find((s) => s.id === stepId)
   if (!step) throw new UserError('That step no longer exists.')
@@ -286,11 +311,12 @@ export async function reportCheerNote(repo: Repo, id: string): Promise<void> {
 }
 
 export async function computeBadgeStats(repo: Repo, today: DayKey): Promise<BadgeStats> {
-  const [steps, enrollments, notesPosted, favoriteIds] = await Promise.all([
+  const [steps, enrollments, notesPosted, favoriteIds, archivedGoals] = await Promise.all([
     repo.listSteps(),
     repo.listEnrollments(),
     repo.countMyNotes(),
     repo.listFavoriteIds(),
+    repo.listArchivedGoals(),
   ])
   const completed = steps.filter((s) => s.completedAt !== null)
   const completedDays = [...new Set(completed.map((s) => s.scheduledFor))]
@@ -300,6 +326,7 @@ export async function computeBadgeStats(repo: Repo, today: DayKey): Promise<Badg
     completedChallenges: enrollments.filter((e) => e.status === 'completed').length,
     notesPosted,
     favorites: favoriteIds.length,
+    goalsCompleted: archivedGoals.filter((g) => g.completedAt !== null).length,
   }
 }
 

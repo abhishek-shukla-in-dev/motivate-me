@@ -178,7 +178,23 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
     },
 
     async restoreGoal(id) {
-      await run(from('goals').update({ archived: false }).eq('id', id).eq('user_id', userId))
+      await run(
+        from('goals').update({ archived: false, completed_at: null }).eq('id', id).eq('user_id', userId),
+      )
+    },
+
+    async setGoalTarget(id, day) {
+      await run(from('goals').update({ target_day: day }).eq('id', id).eq('user_id', userId))
+    },
+
+    async completeGoal(id) {
+      await run(
+        from('goals')
+          .update({ archived: true, completed_at: new Date().toISOString() })
+          .eq('id', id)
+          .eq('user_id', userId)
+          .is('completed_at', null),
+      )
     },
 
     async listSteps() {
@@ -455,6 +471,8 @@ function mapGoal(row: Row): Goal {
     title: String(row.title),
     archived: Boolean(row.archived),
     createdAt: String(row.created_at),
+    targetDay: row.target_day ? String(row.target_day) : null,
+    completedAt: row.completed_at ? String(row.completed_at) : null,
   }
 }
 

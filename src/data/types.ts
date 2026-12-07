@@ -20,8 +20,13 @@ export interface Boost {
 export interface Goal {
   id: string
   title: string
+  /** Put away. A finished goal is archived too; completedAt tells the two apart. */
   archived: boolean
   createdAt: string
+  /** The day the person wants to reach the goal by, if they chose one. */
+  targetDay: DayKey | null
+  /** When the person marked the goal done. Null for goals that are active or just put away. */
+  completedAt: string | null
 }
 
 export interface TinyStep {
@@ -79,6 +84,7 @@ export const BADGE_KEYS = [
   'challenge_complete',
   'first_note',
   'collector',
+  'goal_done',
 ] as const
 
 export type BadgeKey = (typeof BADGE_KEYS)[number]

@@ -105,6 +105,12 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
         if (parsed.profile?.id === userId) {
           // Runs saved before terms were stored get them from the catalog.
           parsed.enrollments = parsed.enrollments.map(withTerms)
+          // Goals saved before target days and finishing existed get empty values.
+          parsed.goals = parsed.goals.map((g) => ({
+            ...g,
+            targetDay: g.targetDay ?? null,
+            completedAt: g.completedAt ?? null,
+          }))
           return parsed
         }
       }
@@ -196,7 +202,14 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
 
     async createGoal(title) {
       return update((state) => {
-        const goal: Goal = { id: randomId(), title, archived: false, createdAt: nowIso() }
+        const goal: Goal = {
+          id: randomId(),
+          title,
+          archived: false,
+          createdAt: nowIso(),
+          targetDay: null,
+          completedAt: null,
+        }
         state.goals.push(goal)
         return goal
       })
@@ -223,7 +236,27 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
     async restoreGoal(id) {
       update((state) => {
         const goal = state.goals.find((g) => g.id === id)
-        if (goal) goal.archived = false
+        if (goal) {
+          goal.archived = false
+          goal.completedAt = null
+        }
+      })
+    },
+
+    async setGoalTarget(id, day) {
+      update((state) => {
+        const goal = state.goals.find((g) => g.id === id)
+        if (goal) goal.targetDay = day
+      })
+    },
+
+    async completeGoal(id) {
+      update((state) => {
+        const goal = state.goals.find((g) => g.id === id)
+        if (goal && goal.completedAt === null) {
+          goal.archived = true
+          goal.completedAt = nowIso()
+        }
       })
     },
 

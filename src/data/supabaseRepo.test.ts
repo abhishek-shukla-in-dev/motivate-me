@@ -174,7 +174,9 @@ describe('supabaseRepo: goals', () => {
 
   it('lists active and archived goals separately for the user', async () => {
     const active = setup({ data: [goalRow] })
-    expect(await active.repo.listGoals()).toEqual([{ id: 'g1', title: 'Write', archived: false, createdAt: '2026-12-01' }])
+    expect(await active.repo.listGoals()).toEqual([
+      { id: 'g1', title: 'Write', archived: false, createdAt: '2026-12-01', targetDay: null, completedAt: null },
+    ])
     expect(hasCall(active.fake.last(), 'eq', ['archived', false])).toBe(true)
     expect(hasCall(active.fake.last(), 'eq', ['user_id', USER])).toBe(true)
 
@@ -196,11 +198,47 @@ describe('supabaseRepo: goals', () => {
     await repo.archiveGoal('g1')
     expect(callArgs(fake.last(), 'update')).toEqual([{ archived: true }])
     await repo.restoreGoal('g1')
-    expect(callArgs(fake.last(), 'update')).toEqual([{ archived: false }])
+    expect(callArgs(fake.last(), 'update')).toEqual([{ archived: false, completed_at: null }])
     for (const query of fake.queries) {
       expect(hasCall(query, 'eq', ['id', 'g1'])).toBe(true)
       expect(hasCall(query, 'eq', ['user_id', USER])).toBe(true)
     }
+  })
+})
+
+describe('supabaseRepo: goal target days and completion', () => {
+  const goalRow = { id: 'g1', title: 'Write', archived: true, created_at: '2026-12-01' }
+
+  it('reads the target day and the finished time', async () => {
+    const { repo } = setup({
+      data: [{ ...goalRow, target_day: '2026-12-31', completed_at: '2026-12-07T09:00:00Z' }],
+    })
+    const [goal] = await repo.listArchivedGoals()
+    expect(goal.targetDay).toBe('2026-12-31')
+    expect(goal.completedAt).toBe('2026-12-07T09:00:00Z')
+  })
+
+  it('sets and clears the target day on the person\'s own goal', async () => {
+    const { repo, fake } = setup()
+    await repo.setGoalTarget('g1', '2026-12-31')
+    expect(callArgs(fake.last(), 'update')).toEqual([{ target_day: '2026-12-31' }])
+    await repo.setGoalTarget('g1', null)
+    expect(callArgs(fake.last(), 'update')).toEqual([{ target_day: null }])
+    for (const query of fake.queries) {
+      expect(hasCall(query, 'eq', ['id', 'g1'])).toBe(true)
+      expect(hasCall(query, 'eq', ['user_id', USER])).toBe(true)
+    }
+  })
+
+  it('marks a goal done and archived, only if it was not done already', async () => {
+    const { repo, fake } = setup()
+    await repo.completeGoal('g1')
+    const [values] = callArgs(fake.last(), 'update') as [{ archived: boolean; completed_at: string }]
+    expect(values.archived).toBe(true)
+    expect(Number.isNaN(Date.parse(values.completed_at))).toBe(false)
+    expect(hasCall(fake.last(), 'is', ['completed_at', null])).toBe(true)
+    expect(hasCall(fake.last(), 'eq', ['id', 'g1'])).toBe(true)
+    expect(hasCall(fake.last(), 'eq', ['user_id', USER])).toBe(true)
   })
 })
 

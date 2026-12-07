@@ -8,16 +8,7 @@ import { buildWeeklyRecap, recapHeadline, type WeeklyRecap } from '../domain/rec
 import { friendlyError } from '../lib/errors'
 import { shareElementAsImage } from '../lib/shareImage'
 import { useLoader } from '../lib/useLoader'
-import type { DayKey } from '../lib/time'
-
-/** Formats a YYYY-MM-DD day as "Nov 30". UTC avoids shifting the date. */
-function formatDay(day: DayKey): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  })
-}
+import { formatDay } from '../lib/time'
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
@@ -175,7 +166,9 @@ export function RecapPage() {
                 <li key={goal.goalId} className="flex justify-between gap-3">
                   <span>
                     {goal.title}
-                    {goal.archived && <span className="text-slate-600"> (archived)</span>}
+                    {goal.status !== 'active' && (
+                      <span className="text-slate-600"> ({goal.status === 'done' ? 'done' : 'archived'})</span>
+                    )}
                   </span>
                   <span className="font-medium">{goal.stepsDone}</span>
                 </li>

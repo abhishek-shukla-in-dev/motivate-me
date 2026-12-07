@@ -28,6 +28,7 @@ export interface BadgeStats {
   completedChallenges: number
   notesPosted: number
   favorites: number
+  goalsCompleted: number
 }
 
 export const BADGE_INFO: Record<BadgeKey, { label: string; description: string }> = {
@@ -36,6 +37,7 @@ export const BADGE_INFO: Record<BadgeKey, { label: string; description: string }
   challenge_complete: { label: 'Challenger', description: 'Finished a challenge.' },
   first_note: { label: 'Cheerleader', description: 'Posted your first note on the wall.' },
   collector: { label: 'Collector', description: 'Favorited 5 boosts.' },
+  goal_done: { label: 'Finisher', description: 'Marked a goal done.' },
 }
 
 /** Returns every badge whose rule is satisfied by the given stats. */
@@ -46,6 +48,7 @@ export function earnedBadgeKeys(stats: BadgeStats): BadgeKey[] {
     challenge_complete: stats.completedChallenges >= 1,
     first_note: stats.notesPosted >= 1,
     collector: stats.favorites >= 5,
+    goal_done: stats.goalsCompleted >= 1,
   }
   return BADGE_KEYS.filter((key) => rules[key])
 }

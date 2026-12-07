@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ActivityLevel, HistoryDay } from '../domain/history'
-import type { DayKey } from '../lib/time'
+import { formatDay, type DayKey } from '../lib/time'
 
 const LEVEL_CLASS: Record<ActivityLevel, string> = {
   0: 'bg-slate-100 ring-1 ring-slate-200',
@@ -12,14 +12,6 @@ const LEVEL_CLASS: Record<ActivityLevel, string> = {
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-function formatCellDay(day: DayKey): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  })
-}
-
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`
 }
@@ -29,7 +21,7 @@ function cellLabel(cell: HistoryDay): string {
   const parts: string[] = []
   if (cell.steps > 0) parts.push(plural(cell.steps, 'step', 'steps'))
   if (cell.checkins > 0) parts.push(plural(cell.checkins, 'check-in', 'check-ins'))
-  return `${formatCellDay(cell.day)}: ${parts.length > 0 ? parts.join(', ') : 'no activity'}`
+  return `${formatDay(cell.day)}: ${parts.length > 0 ? parts.join(', ') : 'no activity'}`
 }
 
 /**
@@ -86,7 +78,7 @@ export function ActivityHeatmap({ weeks }: { weeks: HistoryDay[][] }) {
 
       {selected && (
         <div aria-live="polite" className="rounded-xl bg-slate-50 p-3 text-sm text-slate-800">
-          <p className="font-medium">{formatCellDay(selected.day)}</p>
+          <p className="font-medium">{formatDay(selected.day)}</p>
           {selected.stepTexts.length > 0 && (
             <ul className="mt-1 list-disc space-y-1 pl-5">
               {selected.stepTexts.map((text, i) => (

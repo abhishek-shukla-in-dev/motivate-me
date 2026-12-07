@@ -53,12 +53,12 @@ describe('ProfilePage', () => {
     it('marks every badge as locked until it is earned, then shows it as earned', async () => {
       const repo = newRepo()
       page = await mountPage(<ProfilePage />, { repo, fresh: false })
-      expect(page.text().match(/\(locked\)/g)).toHaveLength(5)
+      expect(page.text().match(/\(locked\)/g)).toHaveLength(6)
       page.unmount()
 
       await repo.awardBadge('first_step')
       page = await mountPage(<ProfilePage />, { repo, fresh: false })
-      expect(page.text().match(/\(locked\)/g)).toHaveLength(4)
+      expect(page.text().match(/\(locked\)/g)).toHaveLength(5)
       expect(page.text()).toContain('First Step')
       expect(page.text()).not.toContain('First Step (locked)')
     })

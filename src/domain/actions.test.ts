@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_STORAGE_KEY, createLocalRepo } from '../data/localRepo'
 import type { Repo } from '../data/repo'
 import { MAX_NOTES_PER_DAY } from './moderation'
@@ -10,6 +10,7 @@ import {
   completeTinyStep,
   editTinyStep,
   enrollInChallenge,
+  finishGoal,
   MAX_ACTIVE_CHALLENGES,
   MAX_CHECKIN_NOTE_LENGTH,
   moveStepToToday,
@@ -19,10 +20,12 @@ import {
   renameGoalTitle,
   restoreRemovedStep,
   reportCheerNote,
+  setGoalTargetDay,
   sendFeedback,
   requestNewBoost,
   skipOnboarding,
   startFirstWin,
+  syncBadges,
   syncRepeatingSteps,
   toggleFavoriteBoost,
   UserError,
@@ -553,3 +556,93 @@ function nextDay(day: string): string {
   date.setUTCDate(date.getUTCDate() + 1)
   return date.toISOString().slice(0, 10)
 }
+
+describe('goal target days', () => {
+  let repo: Repo
+  let goalId: string
+
+  beforeEach(async () => {
+    localStorage.removeItem(LOCAL_STORAGE_KEY)
+    repo = freshRepo()
+    goalId = (await repo.createGoal('Write')).id
+  })
+
+  const target = async () => (await repo.listGoals())[0].targetDay
+
+  it('saves today and later days, and clears with null', async () => {
+    await setGoalTargetDay(repo, goalId, TODAY, TODAY)
+    expect(await target()).toBe(TODAY)
+    await setGoalTargetDay(repo, goalId, '2027-06-01', TODAY)
+    expect(await target()).toBe('2027-06-01')
+    await setGoalTargetDay(repo, goalId, null, TODAY)
+    expect(await target()).toBeNull()
+  })
+
+  it('refuses a past day and keeps the old one', async () => {
+    await setGoalTargetDay(repo, goalId, '2026-12-20', TODAY)
+    await expect(setGoalTargetDay(repo, goalId, '2026-12-05', TODAY)).rejects.toThrow('Pick today or a later day.')
+    expect(await target()).toBe('2026-12-20')
+  })
+
+  it('refuses text that is not a real date', async () => {
+    for (const bad of ['tomorrow', '2026-13-01', '2026-02-30', '12/31/2026', '']) {
+      await expect(setGoalTargetDay(repo, goalId, bad, TODAY)).rejects.toThrow('Pick a real date.')
+    }
+    expect(await target()).toBeNull()
+  })
+
+  it('refuses a day more than three years away, but allows the last day', async () => {
+    await setGoalTargetDay(repo, goalId, '2029-12-05', TODAY)
+    expect(await target()).toBe('2029-12-05')
+    await expect(setGoalTargetDay(repo, goalId, '2029-12-06', TODAY)).rejects.toThrow('within the next three years')
+    await expect(setGoalTargetDay(repo, goalId, '2206-01-01', TODAY)).rejects.toBeInstanceOf(UserError)
+  })
+})
+
+describe('finishing a goal', () => {
+  let repo: Repo
+
+  beforeEach(() => {
+    localStorage.removeItem(LOCAL_STORAGE_KEY)
+    repo = freshRepo()
+  })
+
+  it('archives the goal as done, earns the Finisher badge, and gives no XP', async () => {
+    const goal = await repo.createGoal('Write')
+    const before = await xp(repo)
+    const track = vi.spyOn(repo, 'trackEvent')
+    const badges = await finishGoal(repo, goal.id, TODAY)
+
+    expect(track).toHaveBeenCalledWith('goal_completed')
+    expect(badges).toEqual(['goal_done'])
+    expect(await repo.listGoals()).toEqual([])
+    expect((await repo.listArchivedGoals())[0].completedAt).toBeTruthy()
+    expect(await xp(repo)).toBe(before)
+    expect((await repo.listBadges()).map((b) => b.key)).toContain('goal_done')
+  })
+
+  it('earns the badge once, and a second finish after reopening gives nothing more', async () => {
+    const goal = await repo.createGoal('Write')
+    await finishGoal(repo, goal.id, TODAY)
+    await repo.restoreGoal(goal.id)
+    const again = await finishGoal(repo, goal.id, TODAY)
+    expect(again).toEqual([])
+    expect((await repo.listBadges()).filter((b) => b.key === 'goal_done')).toHaveLength(1)
+    expect(await xp(repo)).toBe(0)
+  })
+
+  it('refuses a goal that is not active', async () => {
+    await expect(finishGoal(repo, 'nope', TODAY)).rejects.toThrow('That goal is not active.')
+    const goal = await repo.createGoal('Put away')
+    await repo.archiveGoal(goal.id)
+    await expect(finishGoal(repo, goal.id, TODAY)).rejects.toBeInstanceOf(UserError)
+  })
+
+  it('does not count a goal that was only archived', async () => {
+    const goal = await repo.createGoal('Put away')
+    await repo.archiveGoal(goal.id)
+    const other = await repo.createGoal('Other')
+    await repo.archiveGoal(other.id)
+    expect(await syncBadges(repo, TODAY)).not.toContain('goal_done')
+  })
+})

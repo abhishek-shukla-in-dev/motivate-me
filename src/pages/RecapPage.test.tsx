@@ -167,7 +167,7 @@ describe('RecapPage', () => {
   })
 
   describe('history', () => {
-    const goal = (id: string, title: string): Goal => ({ id, title, archived: false, createdAt: '2026-01-01T00:00:00Z' })
+    const goal = (id: string, title: string): Goal => ({ id, title, archived: false, createdAt: '2026-01-01T00:00:00Z', targetDay: null, completedAt: null })
     const stepFor = (id: string, day: string, goalId: string, text = id): TinyStep => ({ ...step(id, day), goalId, text })
 
     it('shows totals and an empty grid for someone who has not started', async () => {
@@ -248,13 +248,22 @@ describe('RecapPage', () => {
 
     it('lists steps finished by goal and marks archived goals', async () => {
       const view = await open({
-        steps: [stepFor('a', '2026-12-05', 'g1'), stepFor('b', '2026-12-06', 'g1'), stepFor('c', '2026-12-06', 'g2')],
+        steps: [
+          stepFor('a', '2026-12-05', 'g1'),
+          stepFor('b', '2026-12-06', 'g1'),
+          stepFor('c', '2026-12-06', 'g2'),
+          stepFor('d', '2026-12-06', 'g3'),
+        ],
         goals: [goal('g1', 'Report')],
-        archivedGoals: [goal('g2', 'Old plan')],
+        archivedGoals: [
+          goal('g2', 'Old plan'),
+          { ...goal('g3', 'Shipped'), archived: true, completedAt: '2026-12-06T12:00:00Z' },
+        ],
       })
       expect(view.text()).toContain('Steps finished by goal')
       expect(view.text()).toContain('Report2')
       expect(view.text()).toContain('Old plan (archived)1')
+      expect(view.text()).toContain('Shipped (done)1')
     })
 
     it('says something went wrong when the goals cannot be read', async () => {

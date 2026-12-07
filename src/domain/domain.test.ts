@@ -105,6 +105,7 @@ describe('progress', () => {
       completedChallenges: 0,
       notesPosted: 0,
       favorites: 0,
+      goalsCompleted: 0,
     })
     expect(none).toEqual([])
 
@@ -114,8 +115,19 @@ describe('progress', () => {
       completedChallenges: 0,
       notesPosted: 1,
       favorites: 4,
+      goalsCompleted: 0,
     })
     expect(some).toEqual(['first_step', 'streak_3', 'first_note'])
+
+    const finisher = earnedBadgeKeys({
+      completedSteps: 0,
+      currentStreak: 0,
+      completedChallenges: 0,
+      notesPosted: 0,
+      favorites: 0,
+      goalsCompleted: 1,
+    })
+    expect(finisher).toEqual(['goal_done'])
   })
 })
 

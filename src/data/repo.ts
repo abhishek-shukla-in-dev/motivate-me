@@ -45,7 +45,12 @@ export interface Repo {
   createGoal(title: string): Promise<Goal>
   renameGoal(id: string, title: string): Promise<void>
   archiveGoal(id: string): Promise<void>
+  /** Brings an archived or finished goal back. A finished goal loses its finished mark. */
   restoreGoal(id: string): Promise<void>
+  /** Sets or clears (null) the day the goal should be reached by. */
+  setGoalTarget(id: string, day: DayKey | null): Promise<void>
+  /** Marks the goal done and archives it. A goal that is already done keeps its first date. */
+  completeGoal(id: string): Promise<void>
   listSteps(): Promise<TinyStep[]>
   addStep(goalId: string, text: string, day: DayKey): Promise<TinyStep>
   completeStep(id: string): Promise<void>

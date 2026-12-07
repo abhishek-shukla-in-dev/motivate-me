@@ -24,7 +24,7 @@ export interface HistoryDay {
 export interface GoalProgress {
   goalId: string
   title: string
-  archived: boolean
+  status: 'active' | 'archived' | 'done'
   /** Finished steps, all time. */
   stepsDone: number
 }
@@ -116,9 +116,9 @@ export function buildHistory(input: HistoryInput): History {
   const stepDays = [...stepsByDay.keys()]
   const activeDays = new Set<DayKey>([...stepDays, ...checkinsByDay.keys()])
 
-  const titles = new Map<string, { title: string; archived: boolean }>()
-  for (const goal of input.goals) titles.set(goal.id, { title: goal.title, archived: false })
-  for (const goal of input.archivedGoals) titles.set(goal.id, { title: goal.title, archived: true })
+  const titles = new Map<string, { title: string; status: GoalProgress['status'] }>()
+  for (const goal of input.goals) titles.set(goal.id, { title: goal.title, status: 'active' })
+  for (const goal of input.archivedGoals) titles.set(goal.id, { title: goal.title, status: goal.completedAt ? 'done' : 'archived' })
   const perGoal = new Map<string, number>()
   for (const step of doneSteps) perGoal.set(step.goalId, (perGoal.get(step.goalId) ?? 0) + 1)
   const goals = [...titles]

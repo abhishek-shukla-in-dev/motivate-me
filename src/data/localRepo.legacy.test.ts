@@ -78,4 +78,23 @@ describe('local repo with older saved data', () => {
 
     expect(await second.listGoals()).toEqual([])
   })
+
+  it('gives goals saved before target days and finishing existed empty values', async () => {
+    const repo = createLocalRepo('legacy', 'UTC')
+    await repo.createGoal('Old goal')
+    await repo.createGoal('Old archived goal')
+    const state = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY)!)
+    for (const goal of state.goals) {
+      delete goal.targetDay
+      delete goal.completedAt
+    }
+    state.goals[1].archived = true
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state))
+
+    const [active] = await repo.listGoals()
+    const [archived] = await repo.listArchivedGoals()
+
+    expect(active).toMatchObject({ title: 'Old goal', targetDay: null, completedAt: null })
+    expect(archived).toMatchObject({ title: 'Old archived goal', targetDay: null, completedAt: null })
+  })
 })

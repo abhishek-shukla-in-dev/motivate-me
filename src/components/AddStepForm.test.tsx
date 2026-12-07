@@ -7,7 +7,7 @@ import { AddStepForm } from './AddStepForm'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 function goal(id: string, title: string): Goal {
-  return { id, title, archived: false, createdAt: '2026-12-06T00:00:00Z' }
+  return { id, title, archived: false, createdAt: '2026-12-06T00:00:00Z', targetDay: null, completedAt: null }
 }
 
 describe('AddStepForm', () => {
