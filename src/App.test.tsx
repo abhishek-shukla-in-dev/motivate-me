@@ -2,7 +2,10 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
-import { LOCAL_STORAGE_KEY } from './data/localRepo'
+import { createLocalRepo, LOCAL_STORAGE_KEY } from './data/localRepo'
+
+const LOCAL_USER_KEY = 'motivate-me:local-user'
+const ONBOARDED_USER = 'user-onboarded-smoke'
 
 // Smoke test: renders the whole app in local mode (no Supabase env vars).
 // Verifies providers, routing, the Today screen, and the Wall navigation.
@@ -22,6 +25,7 @@ describe('App (local mode smoke test)', () => {
 
   beforeEach(() => {
     localStorage.removeItem(LOCAL_STORAGE_KEY)
+    localStorage.removeItem(LOCAL_USER_KEY)
     window.history.pushState({}, '', '/')
     container = document.createElement('div')
     document.body.appendChild(container)
@@ -52,6 +56,33 @@ describe('App (local mode smoke test)', () => {
 
     expect(container.textContent).toContain('Start with one small win')
     expect(container.textContent).toContain('Skip for now')
+  })
+
+  it('lets an onboarded user reopen starter ideas and close them again', async () => {
+    localStorage.setItem(LOCAL_USER_KEY, ONBOARDED_USER)
+    await createLocalRepo(ONBOARDED_USER, 'UTC').completeOnboarding()
+
+    await act(async () => {
+      root.render(<App />)
+    })
+    await flush()
+
+    expect(container.textContent).not.toContain('Start with one small win')
+    const open = [...container.querySelectorAll('button')].find((b) => b.textContent === '+ Starter ideas')
+    expect(open).toBeDefined()
+
+    await act(async () => {
+      open!.click()
+    })
+    await flush()
+    expect(container.textContent).toContain('Start with one small win')
+
+    const close = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Close')
+    await act(async () => {
+      close!.click()
+    })
+    await flush()
+    expect(container.textContent).not.toContain('Start with one small win')
   })
 
   it('shows the weekly recap for a new user with an empty week', async () => {

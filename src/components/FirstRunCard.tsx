@@ -6,14 +6,22 @@ interface FirstRunCardProps {
   /** The first step waiting for today, if a starter goal already exists. */
   pendingStepText: string | null
   onPickStarter: (starter: StarterGoal) => void
+  /** Ends onboarding ("Skip for now") or just hides the card ("Close"). */
   onSkip: () => void
+  skipLabel?: string
 }
 
 /**
- * Shown to users who have not finished onboarding. Asks them to pick a starter
- * goal, then points them at the two-minute step they just created.
+ * Shown to users who have not finished onboarding, and to anyone who reopens
+ * starter ideas from Today. Asks them to pick a starter goal, then points them
+ * at the two-minute step they just created.
  */
-export function FirstRunCard({ pendingStepText, onPickStarter, onSkip }: FirstRunCardProps) {
+export function FirstRunCard({
+  pendingStepText,
+  onPickStarter,
+  onSkip,
+  skipLabel = 'Skip for now',
+}: FirstRunCardProps) {
   if (pendingStepText) {
     return (
       <section aria-labelledby="first-run-heading" className={`${cardClass} space-y-3`}>
@@ -25,7 +33,7 @@ export function FirstRunCard({ pendingStepText, onPickStarter, onSkip }: FirstRu
           below and your first win is done.
         </p>
         <button type="button" onClick={onSkip} className={buttonSecondary}>
-          Skip for now
+          {skipLabel}
         </button>
       </section>
     )
@@ -55,7 +63,7 @@ export function FirstRunCard({ pendingStepText, onPickStarter, onSkip }: FirstRu
         ))}
       </ul>
       <button type="button" onClick={onSkip} className={buttonSecondary}>
-        Skip for now
+        {skipLabel}
       </button>
     </section>
   )

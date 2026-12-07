@@ -1,8 +1,8 @@
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { BoostCard } from '../components/BoostCard'
 import { AddStepForm } from '../components/AddStepForm'
 import { JustStartTimer } from '../components/JustStartTimer'
-import { cardClass, buttonPrimary } from '../components/ui'
+import { cardClass, buttonPrimary, buttonSecondary } from '../components/ui'
 import { useApp } from '../app/appContext'
 import type { BadgeKey } from '../data/types'
 import {
@@ -30,6 +30,11 @@ const NO_STEPS: TinyStep[] = []
 export function TodayPage() {
   const { repo, userId, profile, today, refreshProfile, notify } = useApp()
   const cardRef = useRef<HTMLDivElement>(null)
+  // Onboarding users see the card until they finish or skip it. Onboarded users
+  // can reopen it from the status row.
+  const [showStarterIdeas, setShowStarterIdeas] = useState(false)
+  const inFirstRun = !profile.onboardedAt
+  const showCard = inFirstRun || showStarterIdeas
 
   const { data, reload } = useLoader(
     async () => {
@@ -113,6 +118,7 @@ export function TodayPage() {
   async function handlePickStarter(starter: StarterGoal) {
     try {
       await startFirstWin(repo, starter, today)
+      setShowStarterIdeas(false)
       reload()
       notify('Your first win is ready. Finish it below.')
     } catch (error) {
@@ -120,7 +126,11 @@ export function TodayPage() {
     }
   }
 
-  async function handleSkipOnboarding() {
+  async function handleDismissCard() {
+    if (!inFirstRun) {
+      setShowStarterIdeas(false)
+      return
+    }
     try {
       await skipOnboarding(repo)
       await refreshProfile()
@@ -141,22 +151,35 @@ export function TodayPage() {
 
   return (
     <>
-      {!profile.onboardedAt && (
+      {showCard && (
         <FirstRunCard
-          pendingStepText={nextStep?.text ?? null}
+          pendingStepText={inFirstRun ? (nextStep?.text ?? null) : null}
           onPickStarter={handlePickStarter}
-          onSkip={handleSkipOnboarding}
+          onSkip={handleDismissCard}
+          skipLabel={inFirstRun ? 'Skip for now' : 'Close'}
         />
       )}
 
-      <div className="flex items-center justify-between text-sm text-slate-700">
-        <p>
-          <span className="font-semibold text-indigo-900">{streak}</span>{' '}
-          {streak === 1 ? 'day' : 'days'} in a row
-        </p>
-        <p>
-          {doneCount}/{todaySteps.length} steps done today
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-700">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <p>
+            <span className="font-semibold text-indigo-900">{streak}</span>{' '}
+            {streak === 1 ? 'day' : 'days'} in a row
+          </p>
+          <p>
+            {doneCount}/{todaySteps.length} steps done today
+          </p>
+        </div>
+        {!inFirstRun && (
+          <button
+            type="button"
+            onClick={() => setShowStarterIdeas((open) => !open)}
+            aria-expanded={showStarterIdeas}
+            className={`${buttonSecondary} px-3 py-1 text-xs`}
+          >
+            {showStarterIdeas ? 'Hide starter ideas' : '+ Starter ideas'}
+          </button>
+        )}
       </div>
 
       {boost ? (
