@@ -10,6 +10,7 @@
     "lint": "oxlint",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:sql": "node scripts/run-sql-tests.mjs",
     "seed:generate": "node scripts/generate-seed.mjs",
     "preview": "vite preview"
   },

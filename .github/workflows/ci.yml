@@ -34,3 +34,46 @@ jobs:
       - name: Seed file is up to date
         run: git diff --exit-code supabase/seed.sql
       - run: npm run build
+
+  # Runs the SQL rule tests and the repository contract against a real local Supabase
+  # (database, auth and the API). Only the services the tests use are started.
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # supabase/config.jsonc reads these for Google sign-in. Placeholders are enough here:
+      # the tests never sign in with Google.
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ci-placeholder
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ci-placeholder
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Start local Supabase
+        run: npx supabase start -x studio,imgproxy,storage-api,realtime,logflare,vector,supavisor,mailpit,edge-runtime,postgres-meta
+
+      - name: SQL rule tests
+        run: node scripts/run-sql-tests.mjs
+
+      - name: Repository contract against the local database
+        run: |
+          npx supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          # Names only. The values are local development keys, but there is no need to print them.
+          cut -d= -f1 "$RUNNER_TEMP/supabase.env" | tr '\n' ' '; echo
+          set -a
+          source "$RUNNER_TEMP/supabase.env"
+          set +a
+          export SUPABASE_TEST_URL="${API_URL}"
+          export SUPABASE_TEST_ANON_KEY="${ANON_KEY:-$PUBLISHABLE_KEY}"
+          export SUPABASE_TEST_SERVICE_KEY="${SERVICE_ROLE_KEY:-$SECRET_KEY}"
+          npx vitest run src/data/supabaseRepo.integration.test.ts
+
+      - name: Stop local Supabase
+        if: always()
+        run: npx supabase stop --no-backup
