@@ -35,6 +35,7 @@ export async function syncChallenges(repo: Repo, today: DayKey): Promise<void> {
 }
 
 const MAX_GOAL_LENGTH = 120
+const MAX_FEEDBACK_LENGTH = 1000
 
 function cleanStepText(text: string): string {
   const clean = text.trim().replace(/\s+/g, ' ')
@@ -116,6 +117,16 @@ export async function moveStepsToToday(repo: Repo, stepIds: string[], today: Day
       if (!(error instanceof UserError)) throw error
     }
   }
+}
+
+/** Sends feedback to the app owner. `page` is where the user was when they wrote it. */
+export async function sendFeedback(repo: Repo, raw: string, page: string | null): Promise<void> {
+  const clean = raw.trim()
+  if (clean.length === 0) throw new UserError('Write a few words first.')
+  if (clean.length > MAX_FEEDBACK_LENGTH) {
+    throw new UserError(`Keep feedback under ${MAX_FEEDBACK_LENGTH} characters.`)
+  }
+  await repo.sendFeedback(clean, page ? page.slice(0, 60) : null)
 }
 
 export async function renameGoalTitle(repo: Repo, goalId: string, title: string): Promise<void> {

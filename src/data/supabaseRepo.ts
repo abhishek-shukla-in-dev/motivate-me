@@ -10,6 +10,8 @@ import type {
   EnrollmentStatus,
   EventProps,
   Goal,
+  FeedbackItem,
+  FriendActivity,
   Profile,
   RepeatingStep,
   TinyStep,
@@ -335,6 +337,24 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
     async deleteAccount() {
       await run(client.rpc('delete_my_account'))
     },
+
+    async sendFeedback(body, page) {
+      await run(from('feedback').insert({ user_id: userId, body, page }))
+    },
+
+    async isOwner() {
+      return (await run<boolean>(client.rpc('is_owner'))) === true
+    },
+
+    async listFriendsActivity() {
+      const rows = await run<Row[]>(client.rpc('friends_activity'))
+      return rows.map(mapFriendActivity)
+    },
+
+    async listFeedback() {
+      const rows = await run<Row[]>(client.rpc('owner_feedback'))
+      return rows.map(mapFeedbackItem)
+    },
   }
 }
 
@@ -375,6 +395,25 @@ function mapStep(row: Row): TinyStep {
     scheduledFor: String(row.scheduled_for),
     completedAt: row.completed_at ? String(row.completed_at) : null,
     repeatingId: row.repeating_id ? String(row.repeating_id) : null,
+  }
+}
+
+function mapFriendActivity(row: Row): FriendActivity {
+  return {
+    displayName: String(row.display_name),
+    lastActiveDay: row.last_active_day ? String(row.last_active_day) : null,
+    stepsLast7: Number(row.steps_last_7),
+    daysActiveLast7: Number(row.days_active_last_7),
+    xp: Number(row.xp),
+  }
+}
+
+function mapFeedbackItem(row: Row): FeedbackItem {
+  return {
+    createdAt: String(row.created_at),
+    displayName: String(row.display_name),
+    page: row.page ? String(row.page) : null,
+    body: String(row.body),
   }
 }
 

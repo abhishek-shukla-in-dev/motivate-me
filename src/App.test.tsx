@@ -550,4 +550,43 @@ describe('App (local mode smoke test)', () => {
       expect(container.textContent).not.toContain('Welcome back')
     })
   })
+
+  describe('feedback and the owner view', () => {
+    it('lets anyone send feedback and confirms it was sent', async () => {
+      await act(async () => {
+        root.render(<App />)
+      })
+      await flush()
+      const link = container.querySelector<HTMLAnchorElement>('a[href="/feedback"]')
+      expect(link).not.toBeNull()
+      await act(async () => {
+        link!.click()
+      })
+      await flush()
+      expect(container.textContent).toContain('Send feedback')
+
+      const textarea = container.querySelector<HTMLTextAreaElement>('#feedback-body')!
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!
+      await act(async () => {
+        setter.call(textarea, 'The Wall needs a search box')
+        textarea.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const send = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Send feedback')!
+      await act(async () => {
+        send.click()
+      })
+      await flush()
+      expect(container.textContent).toContain('Thanks. Your feedback was sent.')
+    })
+
+    it('does not show the Friends link, and the owner page refuses, for an ordinary user', async () => {
+      window.history.pushState({}, '', '/owner')
+      await act(async () => {
+        root.render(<App />)
+      })
+      await flush()
+      expect(container.querySelector('nav[aria-label="Main"] a[href="/owner"]')).toBeNull()
+      expect(container.textContent).toContain('only for the app owner')
+    })
+  })
 })

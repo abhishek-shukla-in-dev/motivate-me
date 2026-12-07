@@ -87,6 +87,23 @@ export interface CheerNote {
   reportCount: number
 }
 
+/** What the app owner sees about a friend. Counts only: never goal, step or note text. */
+export interface FriendActivity {
+  displayName: string
+  /** Day of the latest finished step, or null if none. */
+  lastActiveDay: DayKey | null
+  stepsLast7: number
+  daysActiveLast7: number
+  xp: number
+}
+
+export interface FeedbackItem {
+  createdAt: string
+  displayName: string
+  page: string | null
+  body: string
+}
+
 export interface EventProps {
   [key: string]: string | number | boolean
 }

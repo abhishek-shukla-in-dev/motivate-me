@@ -10,6 +10,8 @@ import type {
   Enrollment,
   EventProps,
   Goal,
+  FeedbackItem,
+  FriendActivity,
   Profile,
   RepeatingStep,
   TinyStep,
@@ -74,4 +76,13 @@ export interface Repo {
 
   trackEvent(name: string, props?: EventProps): Promise<void>
   deleteAccount(): Promise<void>
+
+  /** Sends a note to the app owner. Anyone signed in can send; only the owner can read. */
+  sendFeedback(body: string, page: string | null): Promise<void>
+  /** True only for the app owner. Always false in local mode. */
+  isOwner(): Promise<boolean>
+  /** Owner only. Counts per friend, never their goals, steps or notes. */
+  listFriendsActivity(): Promise<FriendActivity[]>
+  /** Owner only. Most recent first. */
+  listFeedback(): Promise<FeedbackItem[]>
 }

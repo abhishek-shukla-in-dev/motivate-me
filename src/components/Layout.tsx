@@ -1,4 +1,6 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useApp } from '../app/appContext'
 import { useAuth } from '../auth/authContext'
 import { buttonSecondary } from './ui'
 
@@ -14,6 +16,27 @@ const NAV_ITEMS = [
 
 export function Layout() {
   const { mode, signOut } = useAuth()
+  const { repo } = useApp()
+  const location = useLocation()
+  const [isOwner, setIsOwner] = useState(false)
+
+  // The owner gets an extra "Friends" link. Anyone else sees nothing new.
+  useEffect(() => {
+    let active = true
+    repo
+      .isOwner()
+      .then((value) => {
+        if (active) setIsOwner(value)
+      })
+      .catch(() => {
+        // Not the owner, or offline: no extra link.
+      })
+    return () => {
+      active = false
+    }
+  }, [repo])
+
+  const navItems = isOwner ? [...NAV_ITEMS, { to: '/owner', label: 'Friends' }] : NAV_ITEMS
 
   return (
     <div className="min-h-dvh bg-gradient-to-b from-amber-50 via-rose-50 to-indigo-100 text-slate-800">
@@ -27,14 +50,19 @@ export function Layout() {
       <header className="mx-auto max-w-2xl px-4 pt-6">
         <div className="flex items-center justify-between gap-3">
           <span className="text-xl font-semibold tracking-tight text-indigo-900">Motivate Me</span>
-          {mode === 'supabase' && (
-            <button type="button" onClick={() => void signOut()} className={buttonSecondary}>
-              Sign out
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            <Link to="/feedback" state={{ from: location.pathname }} className={buttonSecondary}>
+              Feedback
+            </Link>
+            {mode === 'supabase' && (
+              <button type="button" onClick={() => void signOut()} className={buttonSecondary}>
+                Sign out
+              </button>
+            )}
+          </div>
         </div>
         <nav aria-label="Main" className="mt-4 flex flex-wrap gap-2">
-          {NAV_ITEMS.map((item) => (
+          {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

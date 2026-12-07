@@ -40,6 +40,7 @@ interface LocalState {
   checkins: Checkin[]
   badges: Badge[]
   notes: StoredNote[]
+  feedback?: Array<{ body: string; page: string | null; createdAt: string }>
   events: Array<{ name: string; props?: EventProps; createdAt: string }>
 }
 
@@ -392,6 +393,25 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
 
     async deleteAccount() {
       globalThis.localStorage.removeItem(LOCAL_STORAGE_KEY)
+    },
+
+    async sendFeedback(body, page) {
+      update((state) => {
+        state.feedback = [...(state.feedback ?? []), { body, page, createdAt: nowIso() }]
+      })
+    },
+
+    // Local mode has no owner and no server, so nothing is shared.
+    async isOwner() {
+      return false
+    },
+
+    async listFriendsActivity() {
+      return []
+    },
+
+    async listFeedback() {
+      return []
     },
   }
 }

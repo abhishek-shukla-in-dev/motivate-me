@@ -5,8 +5,10 @@ import { AppProvider } from './app/AppProvider'
 import { Layout } from './components/Layout'
 import { ChallengesPage } from './pages/ChallengesPage'
 import { FavoritesPage } from './pages/FavoritesPage'
+import { FeedbackPage } from './pages/FeedbackPage'
 import { GoalsPage } from './pages/GoalsPage'
 import { LoginPage } from './pages/LoginPage'
+import { OwnerPage } from './pages/OwnerPage'
 import { PrivacyPage } from './pages/PrivacyPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RecapPage } from './pages/RecapPage'
@@ -44,6 +46,8 @@ export default function App() {
               <Route path="wall" element={<WallPage />} />
               <Route path="favorites" element={<FavoritesPage />} />
               <Route path="profile" element={<ProfilePage />} />
+              <Route path="feedback" element={<FeedbackPage />} />
+              <Route path="owner" element={<OwnerPage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

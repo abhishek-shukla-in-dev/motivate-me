@@ -16,6 +16,7 @@ import {
   removeTinyStep,
   renameGoalTitle,
   reportCheerNote,
+  sendFeedback,
   requestNewBoost,
   skipOnboarding,
   startFirstWin,
@@ -428,6 +429,33 @@ describe('repeating steps', () => {
     expect(await freshRepo().listRepeatingSteps()).toEqual([])
     await addRepeatingStep(freshRepo(), goal.id, 'New habit', TODAY)
     expect(await freshRepo().listRepeatingSteps()).toHaveLength(1)
+  })
+})
+
+describe('feedback', () => {
+  beforeEach(() => {
+    localStorage.removeItem(LOCAL_STORAGE_KEY)
+  })
+
+  it('stores trimmed feedback with the page it came from', async () => {
+    const repo = freshRepo()
+    await sendFeedback(repo, '  The streak button is hard to find  ', '/goals')
+    const saved = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) ?? '{}')
+    expect(saved.feedback).toHaveLength(1)
+    expect(saved.feedback[0]).toMatchObject({ body: 'The streak button is hard to find', page: '/goals' })
+  })
+
+  it('refuses blank and overlong feedback', async () => {
+    const repo = freshRepo()
+    await expect(sendFeedback(repo, '   ', null)).rejects.toBeInstanceOf(UserError)
+    await expect(sendFeedback(repo, 'x'.repeat(1001), null)).rejects.toBeInstanceOf(UserError)
+  })
+
+  it('local mode has no owner and shares nothing', async () => {
+    const repo = freshRepo()
+    expect(await repo.isOwner()).toBe(false)
+    expect(await repo.listFriendsActivity()).toEqual([])
+    expect(await repo.listFeedback()).toEqual([])
   })
 })
 

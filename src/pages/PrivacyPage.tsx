@@ -32,6 +32,12 @@ export function PrivacyPage() {
             its own data policies.
           </p>
           <p>
+            <strong>Feedback and the app owner.</strong> Feedback you send is read by the app owner. The owner
+            can also see a summary for each other member: their display name, when they last finished a step,
+            how many steps they finished and on how many days in the last 7, and their XP. The summary never
+            includes goal, step or note text, and other members cannot see it.
+          </p>
+          <p>
             Your data is stored by Supabase (database and sign-in) and the app is served by Vercel. Motivate
             Me does not use your data for advertising and does not sell it.
           </p>
