@@ -75,7 +75,7 @@ export function SettingsSection() {
 
           <li className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div>
-              <p className="font-medium text-slate-900">Step ideas</p>
+              <p className="font-medium text-slate-900">Step and goal ideas</p>
               <p className="text-slate-600">
                 {settings.stepIdeasEnabled ? 'On. Users can ask for ideas.' : 'Off. The button is hidden.'}
               </p>
@@ -87,7 +87,7 @@ export function SettingsSection() {
                 change(
                   'step_ideas_enabled',
                   !settings.stepIdeasEnabled,
-                  settings.stepIdeasEnabled ? 'Step ideas are off.' : 'Step ideas are on.',
+                  settings.stepIdeasEnabled ? 'Step and goal ideas are off.' : 'Step and goal ideas are on.',
                 )
               }
             >
@@ -97,7 +97,7 @@ export function SettingsSection() {
 
           <li className="space-y-2 py-3">
             <label htmlFor="global-limit" className="font-medium text-slate-900">
-              Step ideas per day, all users
+              Step and goal ideas per day, all users
             </label>
             <p className="text-slate-600">Once this many requests are used in 24 hours, ideas pause until the window clears.</p>
             <div className="flex flex-wrap gap-2">

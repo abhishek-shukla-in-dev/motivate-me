@@ -32,6 +32,12 @@ export function PrivacyPage() {
             its own data policies.
           </p>
           <p>
+            <strong>Goal ideas.</strong> When you tap &ldquo;Ideas for me&rdquo; on the Goals page, the titles of
+            your active goals are sent to Anthropic, so the suggestions do not repeat them. Nothing else is sent.
+            The built-in goal ideas are never sent anywhere. Each request counts toward the same daily limit and
+            is recorded in the same way as step ideas.
+          </p>
+          <p>
             <strong>Feedback and the admin.</strong> Feedback you send is read by the admin. The admin
             can also see a summary for each other member: their display name, when they last finished a step,
             how many steps they finished and on how many days in the last 7, and their XP. The summary never

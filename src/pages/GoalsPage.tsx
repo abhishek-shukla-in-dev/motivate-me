@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { AddStepForm } from '../components/AddStepForm'
+import { GoalIdeas } from '../components/GoalIdeas'
 import { InlineTextEdit } from '../components/InlineTextEdit'
 import { StepManageRow } from '../components/StepManageRow'
 import { buttonPrimary, buttonSecondary, cardClass, inputClass } from '../components/ui'
 import { useApp } from '../app/appContext'
+import type { GoalIdea } from '../data/goalIdeas'
 import {
   addRepeatingStep,
   addTinyStep,
@@ -11,8 +13,10 @@ import {
   moveStepToToday,
   removeTinyStep,
   renameGoalTitle,
+  startFirstWin,
 } from '../domain/actions'
 import { friendlyError } from '../lib/errors'
+import { askForGoalIdeas } from '../lib/goalIdeas'
 import { suggestIdeas } from '../lib/stepIdeas'
 import { useLoader } from '../lib/useLoader'
 
@@ -63,6 +67,13 @@ export function GoalsPage() {
     if (created) setTitle('')
   }
 
+  /** Creates the goal with a two-minute first step for today. Resolves true when it worked. */
+  function handlePickIdea(idea: GoalIdea): Promise<boolean> {
+    return attempt(async () => {
+      await startFirstWin(repo, idea, today)
+    }, 'Goal created with a first step for today.')
+  }
+
   function handleAddStep(goalId: string, text: string, repeat: boolean) {
     return attempt(async () => {
       if (repeat) await addRepeatingStep(repo, goalId, text, today)
@@ -94,6 +105,12 @@ export function GoalsPage() {
           </button>
         </form>
       </section>
+
+      <GoalIdeas
+        activeTitles={goals.map((g) => g.title)}
+        onPick={handlePickIdea}
+        onAskAi={settings.stepIdeasEnabled ? askForGoalIdeas : undefined}
+      />
 
       {goals.length === 0 && (
         <p className="text-center text-slate-600">No goals yet. Big things start with one small goal.</p>
