@@ -202,7 +202,8 @@ export function TodayPage() {
           onPickStarter={handlePickStarter}
           hasGoals={hasGoals}
           onSkip={handleDismissCard}
-          skipLabel={inFirstRun ? 'Skip for now' : 'Close'}
+          // "Close" only when the user reopened the guide by hand; otherwise it appeared on its own.
+          skipLabel={inFirstRun || needsGuide ? 'Skip for now' : 'Close'}
         />
       )}
 

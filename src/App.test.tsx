@@ -182,6 +182,14 @@ describe('App (local mode smoke test)', () => {
       expect(container.textContent).not.toContain('You have a goal but no step yet')
     })
 
+    it('labels the button "Skip for now" when it shows on its own, "Close" when reopened by hand', async () => {
+      await onboardedRepo()
+      await openToday()
+      const labels = () => [...container.querySelectorAll('button')].map((b) => b.textContent)
+      expect(labels()).toContain('Skip for now')
+      expect(labels()).not.toContain('Close')
+    })
+
     it('shows automatically, with a different hint, when there is a goal but no step', async () => {
       const repo = await onboardedRepo()
       await repo.createGoal('Read more')
@@ -229,7 +237,7 @@ describe('App (local mode smoke test)', () => {
     it('can be closed for this login, and stays closed while moving around the app', async () => {
       await onboardedRepo()
       await openToday()
-      await clickText('Close')
+      await clickText('Skip for now')
       expect(container.textContent).not.toContain(GUIDE)
 
       // Leaving Today and coming back, or reloading the tab, keeps it closed.
@@ -242,7 +250,7 @@ describe('App (local mode smoke test)', () => {
     it('returns at the next login after being closed', async () => {
       await onboardedRepo()
       await openToday()
-      await clickText('Close')
+      await clickText('Skip for now')
       expect(container.textContent).not.toContain(GUIDE)
 
       // Signing out clears the hidden flag.
@@ -256,7 +264,7 @@ describe('App (local mode smoke test)', () => {
     it('can still be reopened by hand after closing it', async () => {
       await onboardedRepo()
       await openToday()
-      await clickText('Close')
+      await clickText('Skip for now')
       await clickText('+ Starter ideas')
       expect(container.textContent).toContain(GUIDE)
       await clickText('Hide starter ideas')
