@@ -1,64 +1,176 @@
-import { act } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { AppContext, type AppContextValue } from '../app/appContext'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createLocalRepo, LOCAL_STORAGE_KEY } from '../data/localRepo'
+import type { Repo } from '../data/repo'
+import { mountPage, type Mounted } from '../test/pageHarness'
 import { WallPage } from './WallPage'
 
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
-function contextFor(wallEnabled: boolean): AppContextValue {
-  return {
-    repo: createLocalRepo('wall-test', 'UTC'),
-    userId: 'wall-test',
-    profile: { id: 'wall-test', displayName: 'Friend', timezone: 'UTC', xp: 0, createdAt: '', onboardedAt: '' },
-    today: '2026-12-07',
-    settings: { wallEnabled, stepIdeasEnabled: true, aiDailyGlobalLimit: 200 },
-    refreshProfile: async () => {},
-    refreshSettings: async () => {},
-    notify: () => {},
-  }
-}
+const TODAY = '2026-12-09'
+const GENERIC = 'Something went wrong. Please try again.'
 
 describe('WallPage', () => {
-  let root: Root
-  let container: HTMLDivElement
+  let page: Mounted | undefined
 
   beforeEach(() => {
     localStorage.removeItem(LOCAL_STORAGE_KEY)
-    container = document.createElement('div')
-    document.body.appendChild(container)
-    root = createRoot(container)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
   afterEach(() => {
-    act(() => root.unmount())
-    container.remove()
+    page?.unmount()
+    page = undefined
+    vi.restoreAllMocks()
   })
 
-  async function render(wallEnabled: boolean) {
-    await act(async () => {
-      root.render(
-        <AppContext.Provider value={contextFor(wallEnabled)}>
-          <WallPage />
-        </AppContext.Provider>,
-      )
-    })
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
+  function newRepo(): Repo {
+    localStorage.removeItem(LOCAL_STORAGE_KEY)
+    return createLocalRepo('page-test', 'UTC')
   }
 
-  it('takes new notes while the wall is open', async () => {
-    await render(true)
-    expect(container.querySelector('#note-body')).not.toBeNull()
-    expect(container.textContent).not.toContain('The wall is resting')
+  function broken(base: Repo, methods: Partial<Record<keyof Repo, unknown>>): Repo {
+    return Object.assign(Object.create(base) as Repo, methods)
+  }
+
+  async function open(repo: Repo = newRepo(), wallEnabled = true) {
+    page = await mountPage(<WallPage />, { repo, fresh: false, today: TODAY, settings: { wallEnabled } })
+    return page
+  }
+
+  const body = (view: Mounted) => view.get<HTMLTextAreaElement>('#note-body')
+  const postForm = (view: Mounted) => body(view).closest('form') as HTMLFormElement
+
+  describe('while the wall is open', () => {
+    it('takes new notes, with three a day', async () => {
+      const view = await open()
+      expect(view.query('#note-body')).not.toBeNull()
+      expect(view.text()).not.toContain('The wall is resting')
+      expect(view.text()).toContain('3 of 3 left today')
+      expect(view.text()).not.toContain('No notes yet.')
+      // The wall starts with a few welcome notes, each with a Report button.
+      expect(view.container.querySelectorAll('button[aria-label="Report this note"]').length).toBeGreaterThan(0)
+    })
+
+    it('invites the first note when the wall is empty', async () => {
+      const view = await open(broken(newRepo(), { listCheerNotes: async () => [] }))
+      expect(view.text()).toContain('No notes yet. Be the first.')
+    })
+
+    it('counts the letters as someone types, and only lets a real note be posted', async () => {
+      const view = await open()
+      const post = () => view.button('Post anonymously') as HTMLButtonElement
+
+      expect(view.text()).toContain('0/140')
+      expect(post().disabled).toBe(true)
+
+      await view.type(body(view), '   ')
+      expect(post().disabled).toBe(true)
+
+      await view.type(body(view), 'You can do it')
+      expect(view.text()).toContain('13/140')
+      expect(post().disabled).toBe(false)
+    })
+
+    it('posts a note, clears the box, shows it on the wall and counts it', async () => {
+      const repo = newRepo()
+      const view = await open(repo)
+
+      await view.type(body(view), '  You can   do it  ')
+      await view.submit(postForm(view))
+
+      expect(view.messages).toEqual(['Thanks for lifting someone up.'])
+      expect(body(view).value).toBe('')
+      expect(view.text()).toContain('“You can do it”')
+      expect(view.text()).toContain('2 of 3 left today')
+      expect(view.refreshes.profile).toBe(1)
+      expect(await repo.countMyNotes(TODAY)).toBe(1)
+      expect((await repo.listBadges()).map((b) => b.key)).toContain('first_note')
+    })
+
+    it('stops at three notes a day, and says so if the form is submitted anyway', async () => {
+      const repo = newRepo()
+      for (const text of ['One', 'Two', 'Three']) await repo.postNote(text, TODAY)
+      const view = await open(repo)
+
+      expect(view.text()).toContain('0 of 3 left today')
+      expect((view.button('Post anonymously') as HTMLButtonElement).disabled).toBe(true)
+
+      await view.type(body(view), 'Four')
+      await view.submit(postForm(view))
+
+      expect(view.messages).toEqual(['You can post 3 notes a day. Thanks for spreading kindness.'])
+      expect(await repo.countMyNotes(TODAY)).toBe(3)
+    })
+
+    it('turns away an unkind note and keeps what was typed so it can be reworded', async () => {
+      const repo = newRepo()
+      const view = await open(repo)
+
+      await view.type(body(view), 'you are an idiot')
+      await view.submit(postForm(view))
+
+      expect(view.messages).toEqual(['Please keep it kind. Try different wording.'])
+      expect(body(view).value).toBe('you are an idiot')
+      expect(await repo.countMyNotes(TODAY)).toBe(0)
+      expect(view.refreshes.profile).toBe(0)
+    })
+
+    it('says something went wrong when the note cannot be saved', async () => {
+      const base = newRepo()
+      const view = await open(broken(base, { postNote: () => Promise.reject(new Error('offline')) }))
+
+      await view.type(body(view), 'Keep going')
+      await view.submit(postForm(view))
+
+      expect(view.messages).toEqual([GENERIC])
+      expect(body(view).value).toBe('Keep going')
+    })
   })
 
-  it('stops taking notes while the owner has paused the wall, but still shows the wall', async () => {
-    await render(false)
-    expect(container.querySelector('#note-body')).toBeNull()
-    expect(container.textContent).toContain('The wall is resting')
-    expect(container.textContent).toContain('The wall')
+  describe('reporting', () => {
+    it('reports a note once, and then shows it as reported', async () => {
+      const repo = newRepo()
+      await repo.postNote('Someone else wrote this', TODAY)
+      const view = await open(repo)
+
+      const report = view.get<HTMLButtonElement>('button[aria-label="Report this note"]')
+      expect(report.textContent).toBe('Report')
+
+      await view.click(report)
+
+      const after = view.get<HTMLButtonElement>('button[aria-label="Report this note"]')
+      expect(after.textContent).toBe('Reported')
+      expect(after.disabled).toBe(true)
+      expect(view.messages).toEqual(['Thanks. We review reported notes.'])
+    })
+
+    it('says something went wrong when the report cannot be sent, and lets the person try again', async () => {
+      const repo = newRepo()
+      await repo.postNote('Someone else wrote this', TODAY)
+      const view = await open(broken(repo, { reportNote: () => Promise.reject(new Error('offline')) }))
+
+      await view.click(view.get('button[aria-label="Report this note"]'))
+
+      expect(view.messages).toEqual([GENERIC])
+      expect(view.get<HTMLButtonElement>('button[aria-label="Report this note"]').disabled).toBe(false)
+    })
+  })
+
+  describe('while the owner has paused the wall', () => {
+    it('stops taking notes, but still shows the wall', async () => {
+      const repo = newRepo()
+      await repo.postNote('Still readable', TODAY)
+      const view = await open(repo, false)
+
+      expect(view.query('#note-body')).toBeNull()
+      expect(view.text()).toContain('The wall is resting')
+      expect(view.text()).toContain('New notes are paused for now. You can still read the wall.')
+      expect(view.text()).toContain('The wall')
+      expect(view.text()).toContain('“Still readable”')
+    })
+  })
+
+  it('says something went wrong when the wall cannot be loaded', async () => {
+    const view = await open(broken(newRepo(), { listCheerNotes: () => Promise.reject(new Error('offline')) }))
+    expect(view.messages).toEqual([GENERIC])
+    expect(view.text()).toContain('No notes yet. Be the first.')
   })
 })

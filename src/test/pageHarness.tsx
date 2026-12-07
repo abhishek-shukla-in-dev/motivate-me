@@ -1,5 +1,6 @@
 import { act, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
+import { vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { AppContext, type AppContextValue, type NotifyAction } from '../app/appContext'
 import { AuthContext, type AuthContextValue } from '../auth/authContext'
@@ -53,6 +54,10 @@ export interface Mounted {
   submit(form: Element): Promise<void>
   /** Lets pending promises and effects finish. */
   settle(): Promise<void>
+  /** Runs something that updates the page (such as an Undo) inside act, then lets it finish. */
+  act(work: () => Promise<unknown> | unknown): Promise<void>
+  /** Moves fake timers forward. Call vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }) first. */
+  advance(milliseconds: number): Promise<void>
   /** Draws the page again, for example after changing the repo behind it. */
   redraw(): Promise<void>
   unmount(): void
@@ -197,6 +202,17 @@ export async function mountPage(page: ReactElement, options: MountOptions = {}):
       await settle()
     },
     settle,
+    async act(work) {
+      await act(async () => {
+        await work()
+      })
+      await settle()
+    },
+    async advance(milliseconds) {
+      await act(async () => {
+        vi.advanceTimersByTime(milliseconds)
+      })
+    },
     redraw,
     unmount() {
       act(() => root.unmount())

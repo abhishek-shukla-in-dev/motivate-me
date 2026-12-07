@@ -35,7 +35,8 @@ export function SettingsSection() {
   }
 
   async function saveLimit() {
-    const value = Number(limitText)
+    // An empty box reads as 0 in Number(), which would silently switch ideas off for everyone.
+    const value = limitText === null || limitText.trim() === '' ? Number.NaN : Number(limitText)
     if (!Number.isInteger(value) || value < 0 || value > MAX_GLOBAL_LIMIT) {
       notify(`Enter a whole number from 0 to ${MAX_GLOBAL_LIMIT}.`)
       return
