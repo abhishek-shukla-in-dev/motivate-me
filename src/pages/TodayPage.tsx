@@ -25,8 +25,9 @@ import { carryOverSteps } from '../domain/carryOver'
 import { FirstRunCard } from '../components/FirstRunCard'
 import type { StarterGoal } from '../data/starterGoals'
 import { BADGE_INFO } from '../domain/progress'
-import { currentStreak } from '../domain/streaks'
+import { streakStatus } from '../domain/streaks'
 import { friendlyError } from '../lib/errors'
+import { daysBetween } from '../lib/time'
 import { hideGuide, isGuideHidden } from '../lib/guideDismissal'
 import { shareElementAsImage } from '../lib/shareImage'
 import { useLoader } from '../lib/useLoader'
@@ -70,10 +71,16 @@ export function TodayPage() {
   const goals = data?.goals ?? NO_GOALS
   const steps = data?.steps ?? NO_STEPS
 
-  const streak = useMemo(
-    () => currentStreak(steps.filter((s) => s.completedAt).map((s) => s.scheduledFor), today),
-    [steps, today],
+  const finishedDays = useMemo(
+    () => steps.filter((s) => s.completedAt).map((s) => s.scheduledFor),
+    [steps],
   )
+  const streakInfo = useMemo(() => streakStatus(finishedDays, today), [finishedDays, today])
+  const streak = streakInfo.streak
+  const lastFinished = finishedDays.reduce((latest, day) => (day > latest ? day : latest), '')
+  // After a run ends, welcome the user back for a week.
+  const showWelcomeBack =
+    streak === 0 && streakInfo.previousRun >= 2 && lastFinished !== '' && daysBetween(lastFinished, today) <= 7
 
   const goalTitle = useMemo(() => new Map(goals.map((g) => [g.id, g.title])), [goals])
   const todaySteps = steps.filter((s) => s.scheduledFor === today && goalTitle.has(s.goalId))
@@ -214,6 +221,14 @@ export function TodayPage() {
             <span className="font-semibold text-indigo-900">{streak}</span>{' '}
             {streak === 1 ? 'day' : 'days'} in a row
           </p>
+          {finishedDays.length > 0 && (
+            <p
+              className="text-slate-500"
+              title="A freeze covers a missed day automatically. You earn one back for every 7 days in a row, up to 2."
+            >
+              {streakInfo.freezesLeft} {streakInfo.freezesLeft === 1 ? 'freeze' : 'freezes'} left
+            </p>
+          )}
           <p>
             {doneCount}/{todaySteps.length} steps done today
           </p>
@@ -229,6 +244,12 @@ export function TodayPage() {
           </button>
         )}
       </div>
+
+      {showWelcomeBack && (
+        <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-100">
+          Welcome back. Your last run was {streakInfo.previousRun} days. Finish one tiny step to start the next.
+        </p>
+      )}
 
       {boost ? (
         <BoostCard

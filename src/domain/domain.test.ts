@@ -73,8 +73,9 @@ describe('currentStreak', () => {
     expect(currentStreak(['2026-12-04', '2026-12-05'], today)).toBe(2)
   })
 
-  it('resets after a missed day', () => {
-    expect(currentStreak(['2026-12-02', '2026-12-03', '2026-12-04'], today)).toBe(0)
+  it('resets once the freezes are used up', () => {
+    // Three missed days in a row: two freezes cover the first two, the third ends the run.
+    expect(currentStreak(['2026-12-02', '2026-12-03', '2026-12-04'], '2026-12-08')).toBe(0)
   })
 
   it('ignores duplicate days', () => {

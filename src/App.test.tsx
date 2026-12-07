@@ -509,4 +509,45 @@ describe('App (local mode smoke test)', () => {
       expect(container.querySelector('button[aria-label="Delete: Drink water"]')).not.toBeNull()
     })
   })
+
+  describe('forgiving streaks on Today', () => {
+    async function openToday() {
+      await act(async () => {
+        root.render(<App />)
+      })
+      await flush()
+    }
+
+    /** Finishes one step on each of the given days (days ago, counted back from today). */
+    async function finishOn(repo: ReturnType<typeof createLocalRepo>, daysAgo: number[]) {
+      const goal = await repo.createGoal('Read more')
+      for (const ago of daysAgo) {
+        const step = await repo.addStep(goal.id, `Read ${ago}`, addDays(TODAY, -ago))
+        await repo.completeStep(step.id)
+      }
+    }
+
+    it('shows the freezes left next to the streak', async () => {
+      const repo = await onboardedRepo()
+      await finishOn(repo, [0])
+      await openToday()
+      expect(container.textContent).toContain('2 freezes left')
+    })
+
+    it('welcomes the user back after a run ends within the past week', async () => {
+      const repo = await onboardedRepo()
+      // Five days in a row from 10 to 6 days ago. Two freezes cover the next two
+      // missed days, and the third ends the run.
+      await finishOn(repo, [10, 9, 8, 7, 6])
+      await openToday()
+      expect(container.textContent).toContain('Welcome back. Your last run was 5 days.')
+    })
+
+    it('does not welcome back someone whose last run ended more than a week ago', async () => {
+      const repo = await onboardedRepo()
+      await finishOn(repo, [20, 19, 18, 17, 16])
+      await openToday()
+      expect(container.textContent).not.toContain('Welcome back')
+    })
+  })
 })
