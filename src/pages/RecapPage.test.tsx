@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createLocalRepo, LOCAL_STORAGE_KEY } from '../data/localRepo'
 import type { Repo } from '../data/repo'
-import type { Badge, Challenge, Checkin, Enrollment, TinyStep } from '../data/types'
+import type { Badge, Challenge, Checkin, Enrollment, Goal, TinyStep } from '../data/types'
 import { shareElementAsImage } from '../lib/shareImage'
 import { mountPage, type Mounted } from '../test/pageHarness'
 import { RecapPage } from './RecapPage'
@@ -36,6 +36,8 @@ interface Data {
   badges?: Badge[]
   enrollments?: Enrollment[]
   challenges?: Challenge[]
+  goals?: Goal[]
+  archivedGoals?: Goal[]
 }
 
 describe('RecapPage', () => {
@@ -62,6 +64,8 @@ describe('RecapPage', () => {
       listBadges: async () => data.badges ?? [],
       listEnrollments: async () => data.enrollments ?? [],
       listChallenges: async () => data.challenges ?? [],
+      listGoals: async () => data.goals ?? [],
+      listArchivedGoals: async () => data.archivedGoals ?? [],
       ...overrides,
     }
     page = await mountPage(<RecapPage />, { repo, fresh: false, today: TODAY })
@@ -160,6 +164,103 @@ describe('RecapPage', () => {
     const view = await open({}, { listSteps: () => Promise.reject(new Error('offline')) })
     expect(view.messages).toEqual([GENERIC])
     expect(view.text()).toContain('Putting your week together...')
+  })
+
+  describe('history', () => {
+    const goal = (id: string, title: string): Goal => ({ id, title, archived: false, createdAt: '2026-01-01T00:00:00Z' })
+    const stepFor = (id: string, day: string, goalId: string, text = id): TinyStep => ({ ...step(id, day), goalId, text })
+
+    it('shows totals and an empty grid for someone who has not started', async () => {
+      const view = await open()
+      expect(view.text()).toContain('Your history')
+      expect(view.text()).toContain('Steps finished0')
+      expect(view.text()).toContain('Longest streak0')
+      expect(view.text()).toContain('Last 12 weeks')
+      expect(view.text()).not.toContain('Steps finished by goal')
+      expect(view.container.querySelectorAll('[aria-pressed]')).toHaveLength(0)
+    })
+
+    it('shows all-time totals, not only the last week', async () => {
+      const view = await open({
+        steps: [
+          ...['2026-10-01', '2026-10-02', '2026-10-03'].map((d, i) => step(`old${i}`, d)),
+          step('a', '2026-12-06'),
+          step('b', '2026-12-07'),
+        ],
+      })
+      expect(view.text()).toContain('Steps finished5')
+      expect(view.text()).toContain('Active days5')
+      expect(view.text()).toContain('Longest streak3')
+      expect(view.text()).toContain('Current streak2')
+    })
+
+    it('labels every cell for a screen reader and makes only active days buttons', async () => {
+      const view = await open({
+        steps: [step('a', '2026-12-05'), step('b', '2026-12-05')],
+        challenges: [challenge],
+        enrollments: [enrollment],
+        checkins: [checkin(1, '2026-12-06')],
+      })
+      expect(view.button('Dec 5: 2 steps').getAttribute('aria-pressed')).toBe('false')
+      expect(view.button('Dec 6: 1 check-in')).toBeTruthy()
+      const quiet = view.get('[role="img"][aria-label="Dec 4: no activity"]')
+      expect(quiet.tagName).toBe('SPAN')
+      expect(view.container.querySelectorAll('[role="img"], [aria-pressed]').length).toBe(84 - 6)
+    })
+
+    it('shows what was finished on a chosen day, and hides it again on a second press', async () => {
+      const view = await open({
+        steps: [stepFor('a', '2026-12-05', 'g1', 'Write the intro'), stepFor('b', '2026-12-05', 'g1', 'Call Sam')],
+        goals: [goal('g1', 'Report')],
+      })
+      expect(view.text()).not.toContain('Write the intro')
+
+      await view.click(view.button('Dec 5: 2 steps'))
+      expect(view.button('Dec 5: 2 steps').getAttribute('aria-pressed')).toBe('true')
+      expect(view.text()).toContain('Dec 5Write the introCall Sam')
+
+      await view.click(view.button('Dec 5: 2 steps'))
+      expect(view.text()).not.toContain('Write the intro')
+    })
+
+    it('switches the list when another day is chosen, and mentions check-ins', async () => {
+      const view = await open({
+        steps: [stepFor('a', '2026-12-05', 'g1', 'First thing'), stepFor('b', '2026-12-06', 'g1', 'Second thing')],
+        goals: [goal('g1', 'Report')],
+        challenges: [challenge],
+        enrollments: [enrollment],
+        checkins: [checkin(1, '2026-12-06'), checkin(2, '2026-12-06')],
+      })
+      await view.click(view.button('Dec 5: 1 step'))
+      expect(view.text()).toContain('First thing')
+      await view.click(view.button('Dec 6: 1 step, 2 check-ins'))
+      expect(view.text()).toContain('Second thing')
+      expect(view.text()).toContain('2 challenge check-ins.')
+      expect(view.text()).not.toContain('First thing')
+    })
+
+    it('says "1 challenge check-in" for a day with only a single check-in', async () => {
+      const view = await open({ challenges: [challenge], enrollments: [enrollment], checkins: [checkin(1, '2026-12-06')] })
+      await view.click(view.button('Dec 6: 1 check-in'))
+      expect(view.text()).toContain('1 challenge check-in.')
+      expect(view.text()).not.toContain('1 challenge check-ins')
+    })
+
+    it('lists steps finished by goal and marks archived goals', async () => {
+      const view = await open({
+        steps: [stepFor('a', '2026-12-05', 'g1'), stepFor('b', '2026-12-06', 'g1'), stepFor('c', '2026-12-06', 'g2')],
+        goals: [goal('g1', 'Report')],
+        archivedGoals: [goal('g2', 'Old plan')],
+      })
+      expect(view.text()).toContain('Steps finished by goal')
+      expect(view.text()).toContain('Report2')
+      expect(view.text()).toContain('Old plan (archived)1')
+    })
+
+    it('says something went wrong when the goals cannot be read', async () => {
+      const view = await open({}, { listArchivedGoals: () => Promise.reject(new Error('offline')) })
+      expect(view.messages).toEqual([GENERIC])
+    })
   })
 
   describe('sharing', () => {

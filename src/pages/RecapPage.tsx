@@ -1,6 +1,8 @@
 import { useRef } from 'react'
 import { useApp } from '../app/appContext'
+import { ActivityHeatmap } from '../components/ActivityHeatmap'
 import { buttonSecondary, cardClass } from '../components/ui'
+import { buildHistory, HISTORY_WEEKS } from '../domain/history'
 import { BADGE_INFO } from '../domain/progress'
 import { buildWeeklyRecap, recapHeadline, type WeeklyRecap } from '../domain/recap'
 import { friendlyError } from '../lib/errors'
@@ -26,6 +28,15 @@ function Stat({ label, value }: { label: string; value: string | number }) {
   )
 }
 
+function HistoryStat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="flex flex-col-reverse rounded-xl bg-slate-50 p-3">
+      <dt className="text-xs uppercase tracking-wide text-slate-600">{label}</dt>
+      <dd className="text-2xl font-semibold text-slate-900">{value}</dd>
+    </div>
+  )
+}
+
 function ComparisonLine({ recap }: { recap: WeeklyRecap }) {
   const { stepsDone, activeDays } = recap.previous
   return (
@@ -40,24 +51,29 @@ export function RecapPage() {
   const { repo, today, profile, notify } = useApp()
   const cardRef = useRef<HTMLDivElement>(null)
 
-  const { data: recap } = useLoader(
+  const { data } = useLoader(
     async () => {
-      const [steps, checkins, badges, enrollments, challenges] = await Promise.all([
+      const [steps, checkins, badges, enrollments, challenges, goals, archivedGoals] = await Promise.all([
         repo.listSteps(),
         repo.listCheckins(),
         repo.listBadges(),
         repo.listEnrollments(),
         repo.listChallenges(),
+        repo.listGoals(),
+        repo.listArchivedGoals(),
       ])
-      return buildWeeklyRecap({
-        today,
-        timezone: profile.timezone,
-        steps,
-        checkins,
-        badges,
-        enrollments,
-        challenges,
-      })
+      return {
+        recap: buildWeeklyRecap({
+          today,
+          timezone: profile.timezone,
+          steps,
+          checkins,
+          badges,
+          enrollments,
+          challenges,
+        }),
+        history: buildHistory({ today, steps, checkins, goals, archivedGoals }),
+      }
     },
     [repo, today, profile.timezone],
     (error) => notify(friendlyError(error)),
@@ -73,9 +89,10 @@ export function RecapPage() {
     }
   }
 
-  if (!recap) {
+  if (!data) {
     return <p className={cardClass}>Putting your week together...</p>
   }
+  const { recap, history } = data
 
   return (
     <>
@@ -133,6 +150,38 @@ export function RecapPage() {
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="history-heading" className={`${cardClass} space-y-4`}>
+        <h2 id="history-heading" className="text-lg font-semibold text-slate-900">
+          Your history
+        </h2>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <HistoryStat label="Steps finished" value={history.stepsFinished} />
+          <HistoryStat label="Active days" value={history.activeDays} />
+          <HistoryStat label="Longest streak" value={history.longestStreak} />
+          <HistoryStat label="Current streak" value={history.currentStreak} />
+        </dl>
+        <div>
+          <h3 className="mb-2 text-sm font-medium text-slate-800">Last {HISTORY_WEEKS} weeks</h3>
+          <ActivityHeatmap weeks={history.weeks} />
+        </div>
+        {history.goals.length > 0 && (
+          <div>
+            <h3 className="mb-2 text-sm font-medium text-slate-800">Steps finished by goal</h3>
+            <ul className="space-y-1 text-sm text-slate-800">
+              {history.goals.map((goal) => (
+                <li key={goal.goalId} className="flex justify-between gap-3">
+                  <span>
+                    {goal.title}
+                    {goal.archived && <span className="text-slate-600"> (archived)</span>}
+                  </span>
+                  <span className="font-medium">{goal.stepsDone}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </section>
     </>
