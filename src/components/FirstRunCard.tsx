@@ -5,6 +5,8 @@ import { buttonPrimary, buttonSecondary, cardClass } from './ui'
 interface FirstRunCardProps {
   /** The first step waiting for today, if a starter goal already exists. */
   pendingStepText: string | null
+  /** True when the user already has a goal, so the card can point at the step form instead. */
+  hasGoals?: boolean
   onPickStarter: (starter: StarterGoal) => void
   /** Ends onboarding ("Skip for now") or just hides the card ("Close"). */
   onSkip: () => void
@@ -12,12 +14,13 @@ interface FirstRunCardProps {
 }
 
 /**
- * Shown to users who have not finished onboarding, and to anyone who reopens
- * starter ideas from Today. Asks them to pick a starter goal, then points them
+ * Shown to users who have not finished onboarding, to anyone with no goal or no
+ * step (at every login), and to anyone who reopens starter ideas from Today. Asks them to pick a starter goal, then points them
  * at the two-minute step they just created.
  */
 export function FirstRunCard({
   pendingStepText,
+  hasGoals = false,
   onPickStarter,
   onSkip,
   skipLabel = 'Skip for now',
@@ -46,7 +49,9 @@ export function FirstRunCard({
           Start with one small win
         </h2>
         <p className="text-sm text-slate-600">
-          Pick a starter. You get one two-minute step for today, and finishing it counts.
+          {hasGoals
+            ? 'You have a goal but no step yet. Add a tiny step below, or pick a starter for a ready-made two-minute step.'
+            : 'Pick a starter. You get one two-minute step for today, and finishing it counts.'}
         </p>
       </div>
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">

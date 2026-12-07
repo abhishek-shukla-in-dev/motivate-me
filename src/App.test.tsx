@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
 import { createLocalRepo, LOCAL_STORAGE_KEY } from './data/localRepo'
 import { addDays, dayKeyFor } from './lib/time'
+import { resetHiddenGuides } from './lib/guideDismissal'
 
 const LOCAL_USER_KEY = 'motivate-me:local-user'
 const ONBOARDED_USER = 'user-onboarded-smoke'
@@ -44,6 +45,7 @@ describe('App (local mode smoke test)', () => {
   beforeEach(() => {
     localStorage.removeItem(LOCAL_STORAGE_KEY)
     localStorage.removeItem(LOCAL_USER_KEY)
+    sessionStorage.clear()
     window.history.pushState({}, '', '/')
     container = document.createElement('div')
     document.body.appendChild(container)
@@ -77,8 +79,10 @@ describe('App (local mode smoke test)', () => {
   })
 
   it('lets an onboarded user reopen starter ideas and close them again', async () => {
-    localStorage.setItem(LOCAL_USER_KEY, ONBOARDED_USER)
-    await createLocalRepo(ONBOARDED_USER, 'UTC').completeOnboarding()
+    // A goal and a step, so the guide is not already showing on its own.
+    const repo = await onboardedRepo()
+    const goal = await repo.createGoal('Read more')
+    await repo.addStep(goal.id, 'Read the intro', TODAY)
 
     await act(async () => {
       root.render(<App />)
@@ -150,6 +154,132 @@ describe('App (local mode smoke test)', () => {
 
     expect(container.textContent).toContain('Leave a note of encouragement')
     expect(container.textContent).toContain('The wall')
+  })
+
+  describe('the starting guide', () => {
+    async function openToday() {
+      await act(async () => {
+        root.render(<App />)
+      })
+      await flush()
+    }
+
+    async function clickText(text: string) {
+      const button = [...container.querySelectorAll('button')].find((b) => b.textContent === text)
+      if (!button) throw new Error(`No button "${text}"`)
+      await act(async () => {
+        button.click()
+      })
+      await flush()
+    }
+
+    const GUIDE = 'Start with one small win'
+
+    it('shows automatically to an onboarded user who has no goals', async () => {
+      await onboardedRepo()
+      await openToday()
+      expect(container.textContent).toContain(GUIDE)
+      expect(container.textContent).not.toContain('You have a goal but no step yet')
+    })
+
+    it('shows automatically, with a different hint, when there is a goal but no step', async () => {
+      const repo = await onboardedRepo()
+      await repo.createGoal('Read more')
+      await openToday()
+      expect(container.textContent).toContain(GUIDE)
+      expect(container.textContent).toContain('You have a goal but no step yet')
+    })
+
+    it('does not show once the user has a goal with a step', async () => {
+      const repo = await onboardedRepo()
+      const goal = await repo.createGoal('Read more')
+      await repo.addStep(goal.id, 'Read the intro', TODAY)
+      await openToday()
+      expect(container.textContent).not.toContain(GUIDE)
+    })
+
+    it('counts finished and past steps, so a returning user is not nagged', async () => {
+      const repo = await onboardedRepo()
+      const goal = await repo.createGoal('Read more')
+      const old = await repo.addStep(goal.id, 'Read the intro', YESTERDAY)
+      await repo.completeStep(old.id)
+      await openToday()
+      expect(container.textContent).not.toContain(GUIDE)
+    })
+
+    it('shows again when the only steps belong to an archived goal', async () => {
+      const repo = await onboardedRepo()
+      const archived = await repo.createGoal('Old goal')
+      await repo.addStep(archived.id, 'Old step', TODAY)
+      await repo.archiveGoal(archived.id)
+      await repo.createGoal('Fresh goal')
+      await openToday()
+      expect(container.textContent).toContain(GUIDE)
+    })
+
+    it('comes back when a user deletes their last step', async () => {
+      const repo = await onboardedRepo()
+      const goal = await repo.createGoal('Read more')
+      const step = await repo.addStep(goal.id, 'Read the intro', TODAY)
+      await repo.deleteStep(step.id)
+      await openToday()
+      expect(container.textContent).toContain(GUIDE)
+    })
+
+    it('can be closed for this login, and stays closed while moving around the app', async () => {
+      await onboardedRepo()
+      await openToday()
+      await clickText('Close')
+      expect(container.textContent).not.toContain(GUIDE)
+
+      // Leaving Today and coming back, or reloading the tab, keeps it closed.
+      await act(async () => root.unmount())
+      root = createRoot(container)
+      await openToday()
+      expect(container.textContent).not.toContain(GUIDE)
+    })
+
+    it('returns at the next login after being closed', async () => {
+      await onboardedRepo()
+      await openToday()
+      await clickText('Close')
+      expect(container.textContent).not.toContain(GUIDE)
+
+      // Signing out clears the hidden flag.
+      resetHiddenGuides()
+      await act(async () => root.unmount())
+      root = createRoot(container)
+      await openToday()
+      expect(container.textContent).toContain(GUIDE)
+    })
+
+    it('can still be reopened by hand after closing it', async () => {
+      await onboardedRepo()
+      await openToday()
+      await clickText('Close')
+      await clickText('+ Starter ideas')
+      expect(container.textContent).toContain(GUIDE)
+      await clickText('Hide starter ideas')
+      expect(container.textContent).not.toContain(GUIDE)
+    })
+
+    it('the toggle reads "Hide starter ideas" while the guide is showing by itself', async () => {
+      await onboardedRepo()
+      await openToday()
+      const toggle = [...container.querySelectorAll('button')].find(
+        (b) => b.textContent === 'Hide starter ideas',
+      )
+      expect(toggle?.getAttribute('aria-expanded')).toBe('true')
+    })
+
+    it('picking a starter creates the goal and step and makes the guide go away', async () => {
+      const repo = await onboardedRepo()
+      await openToday()
+      await clickText('Move more')
+      expect(await repo.listGoals()).toHaveLength(1)
+      expect(await repo.listSteps()).toHaveLength(1)
+      expect(container.textContent).not.toContain(GUIDE)
+    })
   })
 
   describe('carry-over and repeating steps on Today', () => {

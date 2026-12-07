@@ -26,6 +26,7 @@ import type { StarterGoal } from '../data/starterGoals'
 import { BADGE_INFO } from '../domain/progress'
 import { currentStreak } from '../domain/streaks'
 import { friendlyError } from '../lib/errors'
+import { hideGuide, isGuideHidden } from '../lib/guideDismissal'
 import { shareElementAsImage } from '../lib/shareImage'
 import { useLoader } from '../lib/useLoader'
 import type { Goal, TinyStep } from '../data/types'
@@ -37,11 +38,12 @@ const NO_STEPS: TinyStep[] = []
 export function TodayPage() {
   const { repo, userId, profile, today, refreshProfile, notify } = useApp()
   const cardRef = useRef<HTMLDivElement>(null)
-  // Onboarding users see the card until they finish or skip it. Onboarded users
-  // can reopen it from the status row.
+  // The guide card shows in three cases: during the first run, whenever the user
+  // has no goal or no step (every login, until they close it), and when an
+  // onboarded user reopens it from the status row.
   const [showStarterIdeas, setShowStarterIdeas] = useState(false)
+  const [guideHidden, setGuideHidden] = useState(() => isGuideHidden(userId))
   const inFirstRun = !profile.onboardedAt
-  const showCard = inFirstRun || showStarterIdeas
   const [movingLeftovers, setMovingLeftovers] = useState(false)
 
   const { data, reload } = useLoader(
@@ -76,6 +78,11 @@ export function TodayPage() {
   const todaySteps = steps.filter((s) => s.scheduledFor === today && goalTitle.has(s.goalId))
   const nextStep = todaySteps.find((s) => s.completedAt === null)
   const doneCount = todaySteps.filter((s) => s.completedAt).length
+  // Wait for the data so the guide does not flash for users who already have goals.
+  const hasGoals = goals.length > 0
+  const hasSteps = steps.some((s) => goalTitle.has(s.goalId))
+  const needsGuide = data !== null && (!hasGoals || !hasSteps)
+  const showCard = inFirstRun || showStarterIdeas || (needsGuide && !guideHidden)
   const leftovers = useMemo(
     () => carryOverSteps(steps, new Set(goals.map((g) => g.id)), today),
     [steps, goals, today],
@@ -141,10 +148,11 @@ export function TodayPage() {
   }
 
   async function handleDismissCard() {
-    if (!inFirstRun) {
-      setShowStarterIdeas(false)
-      return
-    }
+    // Hide for this login only. The guide returns next login while a goal or step is missing.
+    hideGuide(userId)
+    setGuideHidden(true)
+    setShowStarterIdeas(false)
+    if (!inFirstRun) return
     try {
       await skipOnboarding(repo)
       await refreshProfile()
@@ -192,6 +200,7 @@ export function TodayPage() {
         <FirstRunCard
           pendingStepText={inFirstRun ? (nextStep?.text ?? null) : null}
           onPickStarter={handlePickStarter}
+          hasGoals={hasGoals}
           onSkip={handleDismissCard}
           skipLabel={inFirstRun ? 'Skip for now' : 'Close'}
         />
@@ -210,11 +219,11 @@ export function TodayPage() {
         {!inFirstRun && (
           <button
             type="button"
-            onClick={() => setShowStarterIdeas((open) => !open)}
-            aria-expanded={showStarterIdeas}
+            onClick={() => (showCard ? handleDismissCard() : setShowStarterIdeas(true))}
+            aria-expanded={showCard}
             className={`${buttonSecondary} px-3 py-1 text-xs`}
           >
-            {showStarterIdeas ? 'Hide starter ideas' : '+ Starter ideas'}
+            {showCard ? 'Hide starter ideas' : '+ Starter ideas'}
           </button>
         )}
       </div>
