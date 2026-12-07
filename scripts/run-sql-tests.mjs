@@ -35,6 +35,8 @@ export function judge(exitCode, output) {
   if (exitCode === 0) return { ok: true, detail: 'finished cleanly' }
   const dbError = output.match(/ERROR:\s+(.*?)(?:\\+n|\n|$)/)
   if (dbError) return { ok: false, detail: dbError[1].trim() }
+  const jsonMessage = output.match(/"message":"((?:[^"\\]|\\.)*)"/)
+  if (jsonMessage) return { ok: false, detail: jsonMessage[1].replace(/\\n/g, ' ').slice(0, 200) }
   const lastLine = output.trim().split('\n').filter(Boolean).pop() ?? 'no output'
   return { ok: false, detail: lastLine }
 }
@@ -43,7 +45,14 @@ function runScript(file) {
   const command = ['supabase', 'db', 'query', '-f', file]
   if (remote) command.push('--remote', '--yes')
   const run = spawnSync('npx', command, { cwd: root, encoding: 'utf8' })
-  return judge(run.status ?? 1, `${run.stdout ?? ''}\n${run.stderr ?? ''}`)
+  const output = `${run.stdout ?? ''}\n${run.stderr ?? ''}`
+  const verdict = judge(run.status ?? 1, output)
+  // When nothing recognisable came back, show what the command printed so the cause is visible.
+  if (!verdict.ok && !/FAIL[ :]/.test(verdict.detail)) {
+    const lines = output.split('\n').filter((l) => l.trim() && !l.includes('npm warn'))
+    verdict.raw = lines.slice(-25).join('\n')
+  }
+  return verdict
 }
 
 function main() {
@@ -59,9 +68,10 @@ function main() {
 
   let failed = 0
   for (const name of files) {
-    const { ok, detail } = runScript(join('supabase', 'tests', name))
+    const { ok, detail, raw } = runScript(join('supabase', 'tests', name))
     if (!ok) failed += 1
     console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${detail}`)
+    if (raw) console.log(raw.replace(/^/gm, '    | '))
   }
 
   console.log(`\n${files.length - failed} of ${files.length} SQL scripts passed`)
