@@ -1,7 +1,8 @@
 // Runs every supabase/tests/*.sql script against a database and reports one line each.
 //
-//   node scripts/run-sql-tests.mjs            local stack (npx supabase start)
-//   node scripts/run-sql-tests.mjs --remote   the linked project (each script rolls back)
+//   node scripts/run-sql-tests.mjs            local stack (npx supabase start), through psql
+//   node scripts/run-sql-tests.mjs --remote   the linked project, through the Supabase CLI
+//                                             (each script rolls back, so nothing is kept)
 //   node scripts/run-sql-tests.mjs a b        only scripts whose name contains "a" or "b"
 //
 // How each script ends:
@@ -10,6 +11,10 @@
 //   a clean finish  the script had no final RESULTS line and raised nothing: pass
 //   anything else   an error such as a typo or a missing table: fail
 // The exit code is non-zero if any script fails.
+//
+// Why two ways in: the hosted API runs a whole multi-statement file, but "supabase db query"
+// against the local stack sends it as one prepared statement, which Postgres refuses. psql
+// has no such limit. Set SUPABASE_DB_URL if the local database is not on the default port.
 
 import { spawnSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
@@ -42,9 +47,16 @@ export function judge(exitCode, output) {
 }
 
 function runScript(file) {
-  const command = ['supabase', 'db', 'query', '-f', file]
-  if (remote) command.push('--remote', '--yes')
-  const run = spawnSync('npx', command, { cwd: root, encoding: 'utf8' })
+  let run
+  if (remote) {
+    run = spawnSync('npx', ['supabase', 'db', 'query', '-f', file, '--remote', '--yes'], { cwd: root, encoding: 'utf8' })
+  } else {
+    const url = process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
+    run = spawnSync('psql', [url, '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-f', file], { cwd: root, encoding: 'utf8' })
+    if (run.error?.code === 'ENOENT') {
+      return { ok: false, detail: 'psql is not installed. Install it, or run with --remote against the linked project.' }
+    }
+  }
   const output = `${run.stdout ?? ''}\n${run.stderr ?? ''}`
   const verdict = judge(run.status ?? 1, output)
   // When nothing recognisable came back, show what the command printed so the cause is visible.
