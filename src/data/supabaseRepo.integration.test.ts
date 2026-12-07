@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
-import { afterAll, describe } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import { describeRepoContract } from '../test/repoContract'
+import type { Repo } from './repo'
 import { createSupabaseRepo } from './supabaseRepo'
 
 /*
@@ -20,6 +21,7 @@ describe.skipIf(!enabled)('supabaseRepo against a real database', () => {
   const noSession = { persistSession: false, autoRefreshToken: false }
   const admin = createClient(url ?? 'http://localhost', serviceKey ?? 'unset', { auth: noSession })
   let userId: string | null = null
+  let repo: Repo | null = null
 
   afterAll(async () => {
     if (userId) await admin.auth.admin.deleteUser(userId)
@@ -37,6 +39,25 @@ describe.skipIf(!enabled)('supabaseRepo against a real database', () => {
     const signedIn = await client.auth.signInWithPassword({ email, password })
     if (signedIn.error) throw new Error(`Could not sign the test user in: ${signedIn.error.message}`)
 
-    return createSupabaseRepo(client, userId)
+    repo = createSupabaseRepo(client, userId)
+    return repo
   })
+
+  it('lists every step even when there are more than one response can hold', async () => {
+    if (!repo || !userId) throw new Error('The contract did not set up a user')
+    const goal = await repo.createGoal('Volume goal')
+    const rows = Array.from({ length: 1200 }, (_, i) => ({
+      user_id: userId,
+      goal_id: goal.id,
+      text: `Volume step ${i}`,
+      scheduled_for: '2026-01-01',
+    }))
+    for (let i = 0; i < rows.length; i += 400) {
+      const { error } = await admin.from('tiny_steps').insert(rows.slice(i, i + 400))
+      if (error) throw new Error(error.message)
+    }
+    const steps = (await repo.listSteps()).filter((s) => s.text.startsWith('Volume step '))
+    expect(steps).toHaveLength(1200)
+    expect(new Set(steps.map((s) => s.id)).size).toBe(1200)
+  }, 60_000)
 })

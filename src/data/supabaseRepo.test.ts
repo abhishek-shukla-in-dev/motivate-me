@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { UserError } from '../domain/actions'
-import { callArgs, createFakeSupabase, hasCall, type RecordedQuery, type Reply } from '../test/fakeSupabase'
-import { createSupabaseRepo } from './supabaseRepo'
+import { callArgs, createFakeSupabase, hasCall, pagedResponder, type RecordedQuery, type Reply } from '../test/fakeSupabase'
+import { createSupabaseRepo, PAGE_SIZE } from './supabaseRepo'
 import { DEFAULT_SETTINGS } from './types'
 
 const USER = 'user-1'
@@ -482,5 +482,92 @@ describe('supabaseRepo: account, feedback and admin reads', () => {
   it('exposes the owner API', () => {
     const { repo } = setup()
     expect(typeof repo.owner.listAccounts).toBe('function')
+  })
+})
+
+describe('supabaseRepo: lists that can outgrow one response', () => {
+  const manySteps = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({ ...stepRow, id: `s${i}`, text: `Step ${i}` }))
+  const manyCheckins = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      enrollment_id: 'e1',
+      day_number: i + 1,
+      day_key: '2026-12-07',
+      note: null,
+    }))
+  const manyEnrollments = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `e${i}`,
+      challenge_id: 'read-10',
+      start_day: '2026-12-01',
+      status: 'ended',
+      duration_days: 7,
+      xp_reward: 100,
+    }))
+
+  it('reads the page size the API allows', () => {
+    expect(PAGE_SIZE).toBe(1000)
+  })
+
+  it('returns every step when there are more than one response can hold', async () => {
+    const { repo, fake } = setup(pagedResponder(manySteps(2500)))
+    const steps = await repo.listSteps()
+
+    expect(steps).toHaveLength(2500)
+    expect(steps[0].text).toBe('Step 0')
+    expect(steps[2499].text).toBe('Step 2499')
+    expect(new Set(steps.map((s) => s.id)).size).toBe(2500)
+    expect(fake.queries.map((q) => callArgs(q, 'range'))).toEqual([
+      [0, 999],
+      [1000, 1999],
+      [2000, 2999],
+    ])
+  })
+
+  it('orders every page by a unique key so pages never overlap or skip a row', async () => {
+    const { repo, fake } = setup(pagedResponder(manySteps(1200)))
+    await repo.listSteps()
+    for (const query of fake.queries) {
+      expect(hasCall(query, 'order', ['created_at'])).toBe(true)
+      expect(hasCall(query, 'order', ['id'])).toBe(true)
+      expect(hasCall(query, 'eq', ['user_id', USER])).toBe(true)
+    }
+  })
+
+  it('asks once when everything fits in one response', async () => {
+    const { repo, fake } = setup(pagedResponder(manySteps(40)))
+    expect(await repo.listSteps()).toHaveLength(40)
+    expect(fake.queries).toHaveLength(1)
+  })
+
+  it('asks once more after an exactly full page, and stops when that comes back empty', async () => {
+    const { repo, fake } = setup(pagedResponder(manySteps(1000)))
+    expect(await repo.listSteps()).toHaveLength(1000)
+    expect(fake.queries).toHaveLength(2)
+  })
+
+  it('returns nothing, without error, when there are no rows', async () => {
+    const empty = setup({ data: null })
+    expect(await empty.repo.listSteps()).toEqual([])
+    expect(await empty.repo.listCheckins()).toEqual([])
+    expect(await empty.repo.listEnrollments()).toEqual([])
+  })
+
+  it('returns every check-in and every challenge run past one response', async () => {
+    const checkins = setup(pagedResponder(manyCheckins(1300)))
+    expect(await checkins.repo.listCheckins()).toHaveLength(1300)
+    expect(checkins.fake.queries).toHaveLength(2)
+
+    const runs = setup(pagedResponder(manyEnrollments(1001)))
+    expect(await runs.repo.listEnrollments()).toHaveLength(1001)
+  })
+
+  it('stops with the database message when a later page fails', async () => {
+    let calls = 0
+    const { repo } = setup((query) => {
+      calls += 1
+      return calls === 1 ? pagedResponder(manySteps(1000))(query) : { error: { message: 'timeout' } }
+    })
+    await expect(repo.listSteps()).rejects.toThrow('timeout')
   })
 })

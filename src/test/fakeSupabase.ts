@@ -41,6 +41,19 @@ export function hasCall(query: RecordedQuery, method: string, args: unknown[]): 
   return query.calls.some(([name, a]) => name === method && JSON.stringify(a) === JSON.stringify(args))
 }
 
+/**
+ * Answers a list query the way the real API does: it honors `.range(first, last)` and never
+ * returns more than `cap` rows in one response, however many were asked for.
+ */
+export function pagedResponder(rows: Record<string, unknown>[], cap = 1000): (query: RecordedQuery) => Reply {
+  return (query) => {
+    const range = callArgs(query, 'range') as [number, number] | undefined
+    const first = range ? range[0] : 0
+    const last = range ? range[1] : first + cap - 1
+    return { data: rows.slice(first, Math.min(last + 1, first + cap)) }
+  }
+}
+
 export function createFakeSupabase(respond: Responder = () => ({ data: null })): FakeSupabase {
   const queries: RecordedQuery[] = []
 

@@ -27,6 +27,12 @@ type Row = Record<string, unknown>
 
 const UNIQUE_VIOLATION = '23505'
 
+/**
+ * Rows asked for in one request. The API returns at most 1,000 rows per request (max_rows),
+ * so a list that can grow past that has to be read in pages or it is silently cut short.
+ */
+export const PAGE_SIZE = 1000
+
 /** Supabase-backed repo. Every query relies on RLS; `userId` is only used for inserts. */
 export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo {
   async function run<T>(
@@ -45,6 +51,21 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
   }
 
   const from = (table: string) => client.from(table)
+
+  /**
+   * Reads every row of a list that can outgrow one response, page by page. `page` builds the
+   * query for one row range and must order by a unique key, so pages never overlap or skip.
+   */
+  async function readAll(
+    page: (first: number, last: number) => PromiseLike<{ data: Row[] | null; error: { message: string; code?: string } | null }>,
+  ): Promise<Row[]> {
+    const rows: Row[] = []
+    for (let first = 0; ; first += PAGE_SIZE) {
+      const got = (await run<Row[] | null>(page(first, first + PAGE_SIZE - 1))) ?? []
+      rows.push(...got)
+      if (got.length < PAGE_SIZE) return rows
+    }
+  }
 
   async function getOffset(day: DayKey): Promise<number> {
     const row = await run<Row | null>(
@@ -161,7 +182,14 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
     },
 
     async listSteps() {
-      const rows = await run<Row[]>(from('tiny_steps').select('*').eq('user_id', userId))
+      const rows = await readAll((first, last) =>
+        from('tiny_steps')
+          .select('*')
+          .eq('user_id', userId)
+          .order('created_at')
+          .order('id')
+          .range(first, last),
+      )
       return rows.map(mapStep)
     },
 
@@ -252,14 +280,26 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
     },
 
     async listEnrollments() {
-      const rows = await run<Row[]>(
-        from('challenge_enrollments').select('*').eq('user_id', userId),
+      const rows = await readAll((first, last) =>
+        from('challenge_enrollments')
+          .select('*')
+          .eq('user_id', userId)
+          .order('created_at')
+          .order('id')
+          .range(first, last),
       )
       return rows.map(mapEnrollment)
     },
 
     async listCheckins() {
-      const rows = await run<Row[]>(from('challenge_checkins').select('*').eq('user_id', userId))
+      const rows = await readAll((first, last) =>
+        from('challenge_checkins')
+          .select('*')
+          .eq('user_id', userId)
+          .order('created_at')
+          .order('id')
+          .range(first, last),
+      )
       return rows.map(mapCheckin)
     },
 
