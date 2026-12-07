@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { UserError } from '../domain/actions'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { AuthContext, type AuthContextValue } from './authContext'
 
@@ -51,6 +52,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email,
       options: { emailRedirectTo: window.location.origin },
     })
+    if (error?.code === 'email_address_not_authorized') {
+      throw new UserError('Email links are only available to the app owner. Please use "Continue with Google".')
+    }
+    if (error?.code === 'over_email_send_rate_limit') {
+      throw new UserError('Too many sign-in emails right now. Please use "Continue with Google" instead.')
+    }
+    if (error) throw new Error(error.message)
+  }, [])
+
+  const signInWithGoogle = useCallback(async () => {
+    if (!supabase) throw new Error('Sign-in is not configured for this build.')
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin },
+    })
     if (error) throw new Error(error.message)
   }, [])
 
@@ -64,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         mode,
         status: 'signed_in',
         userId: localUserId,
+        signInWithGoogle,
         sendMagicLink,
         signOut,
       }
@@ -74,10 +91,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mode,
       status,
       userId: session?.user.id ?? null,
+      signInWithGoogle,
       sendMagicLink,
       signOut,
     }
-  }, [mode, localUserId, session, sessionStatus, sendMagicLink, signOut])
+  }, [mode, localUserId, session, sessionStatus, signInWithGoogle, sendMagicLink, signOut])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
