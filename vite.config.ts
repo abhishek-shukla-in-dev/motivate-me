@@ -17,7 +17,7 @@ export default defineConfig({
       exclude: ['src/**/*.test.*', 'src/test/**', 'src/main.tsx'],
       reporter: ['text-summary', 'json-summary'],
       // A floor, not a goal. Raise it as coverage rises; never lower it.
-      thresholds: { lines: 66, statements: 65, branches: 58, functions: 62 },
+      thresholds: { lines: 76, statements: 75, branches: 62, functions: 70 },
     },
   },
 })
