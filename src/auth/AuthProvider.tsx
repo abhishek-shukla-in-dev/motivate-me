@@ -65,7 +65,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!supabase) throw new Error('Sign-in is not configured for this build.')
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin },
+      options: {
+        redirectTo: window.location.origin,
+        // Signing out does not sign out of Google, so force the account chooser.
+        queryParams: { prompt: 'select_account' },
+      },
     })
     if (error) throw new Error(error.message)
   }, [])
