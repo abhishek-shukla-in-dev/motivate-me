@@ -397,6 +397,16 @@
         "skip_nonce_check": false,
         // If enabled, it will allow the user to successfully authenticate when the provider does not return an email address.
         "email_optional": false
+      },
+      // Google sign-in for friends. Credentials come from environment variables, never from this file.
+      "google": {
+        "enabled": true,
+        "client_id": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)",
+        "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)",
+        "redirect_uri": "",
+        "url": "",
+        "skip_nonce_check": false,
+        "email_optional": false
       }
     },
 
