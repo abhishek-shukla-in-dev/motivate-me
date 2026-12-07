@@ -14,7 +14,7 @@ export function PrivacyPage() {
           <h1 className="text-2xl font-semibold text-slate-900">Privacy and data</h1>
           <p>
             Motivate Me stores only what it needs to work: your display name, timezone, goals, tiny steps
-            (including steps you set to repeat every day), challenge check-ins, favorites, badges, XP, and any
+            (including steps you set to repeat every day), challenge check-ins (with any private note you add to one), favorites, badges, XP, and any
             notes you post to the wall.
           </p>
           <p>

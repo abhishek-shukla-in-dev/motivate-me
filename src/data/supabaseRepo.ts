@@ -264,20 +264,23 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
     },
 
     async enroll(challengeId, startDay, terms) {
-      const row = await run<Row>(
-        from('challenge_enrollments')
-          .insert({
-            user_id: userId,
-            challenge_id: challengeId,
-            start_day: startDay,
-            // The database copies these from the challenge; the values here must match.
-            duration_days: terms.durationDays,
-            xp_reward: terms.xpReward,
-          })
-          .select()
-          .single(),
-      )
-      return mapEnrollment(row)
+      const { data, error } = await from('challenge_enrollments')
+        .insert({
+          user_id: userId,
+          challenge_id: challengeId,
+          start_day: startDay,
+          // The database copies these from the challenge; the values here must match.
+          duration_days: terms.durationDays,
+          xp_reward: terms.xpReward,
+        })
+        .select()
+        .single()
+      // The database refuses retired challenges and a fourth active one, with messages written for the user.
+      if (error) {
+        if (error.code === 'P0001' || error.code === 'P0002') throw new UserError(error.message)
+        throw new Error(error.message)
+      }
+      return mapEnrollment(data as Row)
     },
 
     async setEnrollmentStatus(id, status: EnrollmentStatus) {
@@ -286,13 +289,14 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
       )
     },
 
-    async checkIn(enrollmentId, dayNumber, day) {
+    async checkIn(enrollmentId, dayNumber, day, note) {
       await runIgnoringUnique(
         from('challenge_checkins').insert({
           user_id: userId,
           enrollment_id: enrollmentId,
           day_number: dayNumber,
           day_key: day,
+          note: note ?? null,
         }),
       )
     },
@@ -481,6 +485,7 @@ function mapCheckin(row: Row): Checkin {
     enrollmentId: String(row.enrollment_id),
     dayNumber: Number(row.day_number),
     dayKey: String(row.day_key),
+    ...(typeof row.note === 'string' && row.note.length > 0 ? { note: row.note } : {}),
   }
 }
 

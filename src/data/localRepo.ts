@@ -344,12 +344,14 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
       })
     },
 
-    async checkIn(enrollmentId, dayNumber, day) {
+    async checkIn(enrollmentId, dayNumber, day, note) {
       update((state) => {
         const exists = state.checkins.some(
           (c) => c.enrollmentId === enrollmentId && c.dayNumber === dayNumber,
         )
-        if (!exists) state.checkins.push({ enrollmentId, dayNumber, dayKey: day })
+        if (!exists) {
+          state.checkins.push({ enrollmentId, dayNumber, dayKey: day, ...(note ? { note } : {}) })
+        }
       })
     },
 

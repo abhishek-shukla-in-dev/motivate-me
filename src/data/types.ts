@@ -69,6 +69,8 @@ export interface Checkin {
   enrollmentId: string
   dayNumber: number
   dayKey: DayKey
+  /** Optional private note the user wrote when checking in. Absent when they left it blank. */
+  note?: string
 }
 
 export const BADGE_KEYS = [

@@ -30,6 +30,19 @@ export async function syncChallenges(repo: Repo, today: DayKey): Promise<void> {
   }
 }
 
+/** Most challenges a person can be in at once. The database enforces the same limit. */
+export const MAX_ACTIVE_CHALLENGES = 3
+export const MAX_CHECKIN_NOTE_LENGTH = 200
+
+function cleanCheckinNote(note: string | undefined): string | undefined {
+  const clean = (note ?? '').trim()
+  if (clean.length === 0) return undefined
+  if (clean.length > MAX_CHECKIN_NOTE_LENGTH) {
+    throw new UserError(`Keep check-in notes to ${MAX_CHECKIN_NOTE_LENGTH} characters or fewer.`)
+  }
+  return clean
+}
+
 const MAX_GOAL_LENGTH = 120
 const MAX_FEEDBACK_LENGTH = 1000
 
@@ -174,9 +187,14 @@ export async function enrollInChallenge(repo: Repo, challengeId: string, today: 
   const challenge = (await repo.listChallenges()).find((c) => c.id === challengeId)
   if (!challenge) throw new UserError('That challenge is not available.')
   await syncChallenges(repo, today)
-  const enrollments = await repo.listEnrollments()
-  if (enrollments.some((e) => e.challengeId === challengeId && e.status === 'active')) {
+  const active = (await repo.listEnrollments()).filter((e) => e.status === 'active')
+  if (active.some((e) => e.challengeId === challengeId)) {
     throw new UserError('You are already in this challenge.')
+  }
+  if (active.length >= MAX_ACTIVE_CHALLENGES) {
+    throw new UserError(
+      `You can be in ${MAX_ACTIVE_CHALLENGES} challenges at a time. Finish one before joining another.`,
+    )
   }
   const enrollment = await repo.enroll(challengeId, today, {
     durationDays: challenge.durationDays,
@@ -186,7 +204,13 @@ export async function enrollInChallenge(repo: Repo, challengeId: string, today: 
   return enrollment
 }
 
-export async function checkInToChallenge(repo: Repo, enrollmentId: string, today: DayKey) {
+export async function checkInToChallenge(
+  repo: Repo,
+  enrollmentId: string,
+  today: DayKey,
+  note?: string,
+) {
+  const cleanNote = cleanCheckinNote(note)
   await syncChallenges(repo, today)
   const enrollment: Enrollment | undefined = (await repo.listEnrollments()).find(
     (e) => e.id === enrollmentId,
@@ -202,7 +226,7 @@ export async function checkInToChallenge(repo: Repo, enrollmentId: string, today
   const mine = (await repo.listCheckins()).filter((c) => c.enrollmentId === enrollmentId)
   if (mine.some((c) => c.dayNumber === dayNumber)) return []
 
-  await repo.checkIn(enrollmentId, dayNumber, today)
+  await repo.checkIn(enrollmentId, dayNumber, today, cleanNote)
   await repo.addXp(XP.CHECKIN)
   await repo.trackEvent('challenge_checkin', { challengeId: enrollment.challengeId, dayNumber })
 

@@ -10,6 +10,8 @@ import {
   completeTinyStep,
   editTinyStep,
   enrollInChallenge,
+  MAX_ACTIVE_CHALLENGES,
+  MAX_CHECKIN_NOTE_LENGTH,
   moveStepToToday,
   moveStepsToToday,
   postCheerNote,
@@ -118,6 +120,52 @@ describe('actions on local repo', () => {
     const repo = freshRepo()
     await enrollInChallenge(repo, 'read-10', TODAY)
     await expect(enrollInChallenge(repo, 'read-10', TODAY)).rejects.toBeInstanceOf(UserError)
+  })
+
+  it('lets a person be in three challenges at once, but not a fourth', async () => {
+    const repo = freshRepo()
+    await enrollInChallenge(repo, 'read-10', TODAY)
+    await enrollInChallenge(repo, 'walk-20', TODAY)
+    await enrollInChallenge(repo, 'gratitude-1', TODAY)
+    expect(MAX_ACTIVE_CHALLENGES).toBe(3)
+    await expect(enrollInChallenge(repo, 'water-8', TODAY)).rejects.toThrow(/3 challenges at a time/)
+    const active = (await repo.listEnrollments()).filter((e) => e.status === 'active')
+    expect(active).toHaveLength(3)
+  })
+
+  it('frees a slot when a run ends or is completed', async () => {
+    const repo = freshRepo()
+    await enrollInChallenge(repo, 'read-10', TODAY)
+    await enrollInChallenge(repo, 'walk-20', TODAY)
+    await enrollInChallenge(repo, 'gratitude-1', TODAY)
+    // Eight days on, all three windows have passed, so they no longer count.
+    await enrollInChallenge(repo, 'water-8', '2026-12-14')
+    const active = (await repo.listEnrollments()).filter((e) => e.status === 'active')
+    expect(active.map((e) => e.challengeId)).toEqual(['water-8'])
+  })
+
+  it('keeps an optional check-in note, trimmed, and ignores a blank one', async () => {
+    const repo = freshRepo()
+    await enrollInChallenge(repo, 'read-10', TODAY)
+    const enrollment = (await repo.listEnrollments())[0]
+    await checkInToChallenge(repo, enrollment.id, TODAY, '  Read two chapters  ')
+    await checkInToChallenge(repo, enrollment.id, nextDay(TODAY), '   ')
+    await checkInToChallenge(repo, enrollment.id, nextDay(nextDay(TODAY)))
+    const checkins = await repo.listCheckins()
+    expect(checkins.map((c) => c.note)).toEqual(['Read two chapters', undefined, undefined])
+  })
+
+  it('rejects an overlong check-in note without checking in or awarding XP', async () => {
+    const repo = freshRepo()
+    await enrollInChallenge(repo, 'read-10', TODAY)
+    const enrollment = (await repo.listEnrollments())[0]
+    await expect(
+      checkInToChallenge(repo, enrollment.id, TODAY, 'x'.repeat(MAX_CHECKIN_NOTE_LENGTH + 1)),
+    ).rejects.toBeInstanceOf(UserError)
+    expect(await repo.listCheckins()).toHaveLength(0)
+    expect(await xp(repo)).toBe(0)
+    await checkInToChallenge(repo, enrollment.id, TODAY, 'x'.repeat(MAX_CHECKIN_NOTE_LENGTH))
+    expect(await repo.listCheckins()).toHaveLength(1)
   })
 
   it('limits cheer notes to the daily cap and rejects unkind wording', async () => {

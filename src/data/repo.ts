@@ -69,7 +69,7 @@ export interface Repo {
   /** Starts a run. The terms are copied from the challenge, so later edits don't change this run. */
   enroll(challengeId: string, startDay: DayKey, terms: ChallengeTerms): Promise<Enrollment>
   setEnrollmentStatus(id: string, status: EnrollmentStatus): Promise<void>
-  checkIn(enrollmentId: string, dayNumber: number, day: DayKey): Promise<void>
+  checkIn(enrollmentId: string, dayNumber: number, day: DayKey, note?: string): Promise<void>
 
   listBadges(): Promise<Badge[]>
   awardBadge(key: BadgeKey): Promise<void>

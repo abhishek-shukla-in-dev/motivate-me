@@ -13,8 +13,9 @@ describe('content library', () => {
     expect(new Set(BOOSTS.map((b) => b.id)).size).toBe(100)
   })
 
-  it('ships three 7-day challenges', () => {
-    expect(CHALLENGES).toHaveLength(3)
+  it('ships a dozen 7-day challenges with unique ids', () => {
+    expect(CHALLENGES).toHaveLength(12)
+    expect(new Set(CHALLENGES.map((c) => c.id)).size).toBe(12)
     expect(CHALLENGES.every((c) => c.durationDays === 7)).toBe(true)
   })
 })

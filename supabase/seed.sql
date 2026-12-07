@@ -109,7 +109,16 @@ on conflict (id) do update set
 insert into public.challenges (id, title, description, duration_days, xp_reward) values
   ('read-10', 'Read 10 pages a day', 'Read ten pages of anything you enjoy, every day for a week.', 7, 100),
   ('walk-20', 'Walk 20 minutes', 'Take a 20-minute walk every day for a week. Outside, inside, or around the block.', 7, 100),
-  ('gratitude-1', 'One gratitude line', 'Write one specific thing you are grateful for each day for a week.', 7, 80)
+  ('gratitude-1', 'One gratitude line', 'Write one specific thing you are grateful for each day for a week.', 7, 80),
+  ('water-8', 'Drink 8 glasses of water', 'Keep count and finish eight glasses of water each day for a week.', 7, 80),
+  ('stretch-10', 'Stretch for 10 minutes', 'Loosen up with ten minutes of gentle stretching every day for a week.', 7, 80),
+  ('screens-off', 'Screens off before bed', 'Put screens away 30 minutes before bed every night for a week.', 7, 100),
+  ('journal-3', 'Three lines in a journal', 'Write three honest lines about your day, every day for a week.', 7, 90),
+  ('tidy-10', 'Tidy for 10 minutes', 'Spend ten minutes tidying one small area each day for a week.', 7, 80),
+  ('learn-15', 'Learn something for 15 minutes', 'Spend fifteen minutes on a skill or topic you are curious about, every day for a week.', 7, 100),
+  ('kind-act', 'One kind act a day', 'Do one small kind thing for someone each day for a week.', 7, 90),
+  ('calm-5', 'Five calm minutes', 'Sit quietly or breathe slowly for five minutes every day for a week.', 7, 80),
+  ('plan-tomorrow', 'Plan tomorrow tonight', 'Each evening, write down the one thing that matters most tomorrow, for a week.', 7, 90)
 on conflict (id) do update set
   title = excluded.title,
   description = excluded.description,
