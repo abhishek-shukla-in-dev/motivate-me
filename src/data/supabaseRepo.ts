@@ -5,6 +5,7 @@ import type {
   Badge,
   BadgeKey,
   CheerNote,
+  ReactionKind,
   Challenge,
   Checkin,
   Enrollment,
@@ -404,6 +405,24 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
       await run(client.rpc('report_cheer_note', { p_note_id: id }))
     },
 
+    async toggleReaction(noteId, kind) {
+      const { data, error } = await client.rpc('toggle_note_reaction', { p_note_id: noteId, p_kind: kind })
+      // The database's own refusals (hidden note, daily limit) are safe to show as they are.
+      if (error) {
+        if (error.code === 'P0001' || error.code === 'P0002') throw new UserError(error.message)
+        throw new Error(error.message)
+      }
+      return data === true
+    },
+
+    async listMyReactions(noteIds) {
+      if (noteIds.length === 0) return []
+      const rows = await run<Row[]>(
+        from('note_reactions').select('note_id, kind').eq('user_id', userId).in('note_id', noteIds),
+      )
+      return rows.map((row) => ({ noteId: String(row.note_id), kind: row.kind as ReactionKind }))
+    },
+
     async trackEvent(name: string, props?: EventProps) {
       try {
         await from('analytics_events').insert({ user_id: userId, name, props: props ?? {} })
@@ -562,6 +581,11 @@ function mapNote(row: Row): CheerNote {
     body: String(row.body),
     createdAt: String(row.created_at),
     reportCount: Number(row.report_count ?? 0),
+    reactions: {
+      heart: Number(row.heart_count ?? 0),
+      strong: Number(row.strong_count ?? 0),
+      thanks: Number(row.thanks_count ?? 0),
+    },
   }
 }
 

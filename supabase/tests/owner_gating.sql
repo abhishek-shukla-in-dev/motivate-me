@@ -42,6 +42,7 @@ select public.log_admin_action('probe', 'target', '{}'::jsonb)$calls$, true);
 select set_config('gating.anon_extra', $calls$select public.is_owner()
 select public.add_xp(10)
 select public.report_cheer_note('00000000-0000-0000-0000-000000000f99'::uuid)
+select public.toggle_note_reaction('00000000-0000-0000-0000-000000000f99'::uuid, 'heart')
 select public.delete_my_account()$calls$, true);
 
 -- Remember what the audit log and settings look like before anyone tries anything.

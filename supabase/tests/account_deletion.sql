@@ -49,6 +49,14 @@ begin
                       else '00000000-0000-0000-0000-000000000f41'::uuid end
       from public.cheer_notes n
      where n.user_id in ('00000000-0000-0000-0000-000000000f41', '00000000-0000-0000-0000-000000000f42');
+
+  -- And reacted to it.
+  insert into public.note_reactions (note_id, user_id, kind)
+    select n.id, case when n.user_id = '00000000-0000-0000-0000-000000000f41'
+                      then '00000000-0000-0000-0000-000000000f42'::uuid
+                      else '00000000-0000-0000-0000-000000000f41'::uuid end, 'heart'
+      from public.cheer_notes n
+     where n.user_id in ('00000000-0000-0000-0000-000000000f41', '00000000-0000-0000-0000-000000000f42');
 end $$;
 
 -- The audit log keeps its history when its owner goes: the owner reference is cleared, not the row.
@@ -87,8 +95,8 @@ begin
     raise exception 'FAIL no fixture row in: %. Add one for the new table.',
       (select string_agg(distinct tbl, ', ') from rows_before where n = 0);
   end if;
-  if (select count(distinct tbl) from rows_before) < 14 then
-    raise exception 'FAIL expected at least 14 tables with a user_id column, found %',
+  if (select count(distinct tbl) from rows_before) < 15 then
+    raise exception 'FAIL expected at least 15 tables with a user_id column, found %',
       (select count(distinct tbl) from rows_before);
   end if;
 end $$;
@@ -137,22 +145,25 @@ begin
          from rows_after where uid = '00000000-0000-0000-0000-000000000f41' and n <> 0);
   end if;
 
-  -- Everything of the other person's is exactly as it was. The one exception is their report
-  -- on the leaver's note: it goes with the note it was about (checked just below).
+  -- Everything of the other person's is exactly as it was. The exceptions are their report and
+  -- their reaction on the leaver's note: they go with the note they were about (checked just below).
   if exists (
     select 1 from rows_before b
       join rows_after a on a.uid = b.uid and a.tbl = b.tbl
      where b.uid = '00000000-0000-0000-0000-000000000f42' and a.n <> b.n
-       and b.tbl <> 'cheer_note_reports'
+       and b.tbl not in ('cheer_note_reports', 'note_reactions')
   ) then
     raise exception 'FAIL the deletion changed the other person''s rows in: %',
       (select string_agg(b.tbl, ', ') from rows_before b
          join rows_after a on a.uid = b.uid and a.tbl = b.tbl
         where b.uid = '00000000-0000-0000-0000-000000000f42' and a.n <> b.n
-          and b.tbl <> 'cheer_note_reports');
+          and b.tbl not in ('cheer_note_reports', 'note_reactions'));
   end if;
   if (select n from rows_after where uid = '00000000-0000-0000-0000-000000000f42' and tbl = 'cheer_note_reports') <> 0 then
     raise exception 'FAIL a report on the leaver''s note outlived the note';
+  end if;
+  if (select n from rows_after where uid = '00000000-0000-0000-0000-000000000f42' and tbl = 'note_reactions') <> 0 then
+    raise exception 'FAIL a reaction on the leaver''s note outlived the note';
   end if;
   if (select count(*) from public.cheer_notes where user_id = '00000000-0000-0000-0000-000000000f42') <> 1 then
     raise exception 'FAIL the other person''s note was removed';
@@ -167,6 +178,11 @@ begin
   -- Reports the leaver made on someone else's note are gone with them.
   if exists (select 1 from public.cheer_note_reports where user_id = '00000000-0000-0000-0000-000000000f41') then
     raise exception 'FAIL the leaver''s reports survived';
+  end if;
+
+  -- Reactions the leaver made on someone else's note are gone with them.
+  if exists (select 1 from public.note_reactions where user_id = '00000000-0000-0000-0000-000000000f41') then
+    raise exception 'FAIL the leaver''s reactions survived';
   end if;
 
   -- The audit row stays, with the owner reference cleared.

@@ -17,6 +17,7 @@ import {
   moveStepToToday,
   moveStepsToToday,
   postCheerNote,
+  reactToCheerNote,
   removeTinyStep,
   renameGoalTitle,
   restoreRemovedStep,
@@ -694,5 +695,37 @@ describe('boost themes', () => {
       everything.add((await loadTodayBoost(stubbed, USER, `2026-12-${String(i + 1).padStart(2, '0')}`))!.id)
     }
     expect(everything.size).toBe(12)
+  })
+})
+
+describe('reacting to a wall note', () => {
+  let repo: Repo
+
+  beforeEach(() => {
+    localStorage.removeItem(LOCAL_STORAGE_KEY)
+    repo = freshRepo()
+  })
+
+  it('turns a reaction on, records the event, and turns it off without a second event', async () => {
+    const [note] = await repo.listCheerNotes()
+    const track = vi.spyOn(repo, 'trackEvent')
+
+    expect(await reactToCheerNote(repo, note.id, 'heart')).toBe(true)
+    expect(track).toHaveBeenCalledTimes(1)
+    expect(track).toHaveBeenCalledWith('note_reacted')
+
+    expect(await reactToCheerNote(repo, note.id, 'heart')).toBe(false)
+    expect(track).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses a kind that does not exist before asking the repo', async () => {
+    const [note] = await repo.listCheerNotes()
+    const toggle = vi.spyOn(repo, 'toggleReaction')
+    await expect(reactToCheerNote(repo, note.id, 'angry' as never)).rejects.toThrow('That reaction is not available.')
+    expect(toggle).not.toHaveBeenCalled()
+  })
+
+  it('passes on a refusal for a note that is gone', async () => {
+    await expect(reactToCheerNote(repo, 'missing', 'thanks')).rejects.toBeInstanceOf(UserError)
   })
 })

@@ -38,6 +38,7 @@ begin
   insert into public.cheer_notes (user_id, body, day_key) values (a, 'Alice note', current_date);
   insert into public.cheer_notes (user_id, body, day_key) values (b, 'Bob note', current_date) returning id into n;
   insert into public.cheer_note_reports (note_id, user_id) values (n, a);
+  insert into public.note_reactions (note_id, user_id, kind) values (n, a, 'heart');
   insert into public.analytics_events (user_id, name) values (a, 'probe');
   insert into public.ai_requests (user_id) values (a);
   insert into public.feedback (user_id, body) values (a, 'Alice feedback');
@@ -219,6 +220,9 @@ begin
   end if;
   if has_table_privilege('authenticated', 'public.feedback', 'select,update,delete') then
     raise exception 'FAIL signed-in people can read, change or delete feedback';
+  end if;
+  if has_table_privilege('authenticated', 'public.note_reactions', 'insert,update,delete,truncate') then
+    raise exception 'FAIL signed-in people can write reactions without going through toggle_note_reaction';
   end if;
   if has_table_privilege('authenticated', 'public.app_settings', 'insert,update,delete')
      or has_table_privilege('authenticated', 'public.announcements', 'insert,update,delete') then

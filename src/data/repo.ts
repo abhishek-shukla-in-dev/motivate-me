@@ -5,6 +5,7 @@ import type {
   BadgeKey,
   Boost,
   CheerNote,
+  ReactionKind,
   Challenge,
   Checkin,
   EnrollmentStatus,
@@ -83,6 +84,14 @@ export interface Repo {
   countMyNotes(day?: DayKey): Promise<number>
   postNote(body: string, day: DayKey): Promise<CheerNote>
   reportNote(id: string): Promise<void>
+  /**
+   * Turns the person's reaction on a visible note on if it was off, and off if it was on.
+   * Resolves true when it is now on. Hidden or missing notes are refused, and a person can add
+   * at most 60 reactions a day (taking one back always works).
+   */
+  toggleReaction(noteId: string, kind: ReactionKind): Promise<boolean>
+  /** Which reactions the signed-in person has on the given notes. Nobody else's are ever visible. */
+  listMyReactions(noteIds: string[]): Promise<Array<{ noteId: string; kind: ReactionKind }>>
 
   trackEvent(name: string, props?: EventProps): Promise<void>
   deleteAccount(): Promise<void>

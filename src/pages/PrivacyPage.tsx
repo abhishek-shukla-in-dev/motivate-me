@@ -82,6 +82,13 @@ export function PrivacyPage() {
             service can identify who posted a note for moderation and for account deletion.
           </p>
           <p>
+            <strong>Reactions.</strong> You can react to a wall note with a heart, &ldquo;strong&rdquo; or
+            &ldquo;thanks&rdquo;. Reactions are anonymous too: other people see only how many people reacted,
+            never who. We store which note you reacted to, so you can see your own reactions and take one back.
+            They are deleted with your account, and with the note if it is deleted. The admin&apos;s views
+            show counts only, but an export of an account includes that account&apos;s own reactions.
+          </p>
+          <p>
             We record basic product events (for example, that a step was completed) to understand which
             features help. These events are tied to your account and contain no message content.
           </p>

@@ -1,10 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { buttonPrimary, buttonSecondary, cardClass } from '../components/ui'
 import { useApp } from '../app/appContext'
-import { postCheerNote, reportCheerNote } from '../domain/actions'
+import { postCheerNote, reactToCheerNote, reportCheerNote } from '../domain/actions'
+import { REACTION_KINDS, type ReactionKind } from '../data/types'
 import { MAX_NOTE_LENGTH, MAX_NOTES_PER_DAY } from '../domain/moderation'
 import { friendlyError } from '../lib/errors'
 import { useLoader } from '../lib/useLoader'
+
+const REACTION_LABEL: Record<ReactionKind, string> = {
+  heart: 'Heart',
+  strong: 'Strong',
+  thanks: 'Thanks',
+}
 
 export function WallPage() {
   const { repo, settings, today, refreshProfile, notify } = useApp()
@@ -17,7 +24,8 @@ export function WallPage() {
         repo.listCheerNotes(),
         repo.countMyNotes(today),
       ])
-      return { notes, postedToday }
+      const mine = await repo.listMyReactions(notes.map((n) => n.id))
+      return { notes, postedToday, mine: new Set(mine.map((r) => `${r.noteId}:${r.kind}`)) }
     },
     [repo, today],
     (error) => notify(friendlyError(error)),
@@ -25,6 +33,7 @@ export function WallPage() {
 
   const notes = data?.notes ?? []
   const postedToday = data?.postedToday ?? 0
+  const mine = data?.mine ?? new Set<string>()
   const remaining = Math.max(0, MAX_NOTES_PER_DAY - postedToday)
 
   async function handlePost(event: FormEvent) {
@@ -35,6 +44,15 @@ export function WallPage() {
       reload()
       await refreshProfile()
       notify('Thanks for lifting someone up.')
+    } catch (error) {
+      notify(friendlyError(error))
+    }
+  }
+
+  async function handleReact(id: string, kind: ReactionKind) {
+    try {
+      await reactToCheerNote(repo, id, kind)
+      reload()
     } catch (error) {
       notify(friendlyError(error))
     }
@@ -100,17 +118,40 @@ export function WallPage() {
         {notes.length === 0 && <p className="text-sm text-slate-600">No notes yet. Be the first.</p>}
         <ul className="space-y-3">
           {notes.map((note) => (
-            <li key={note.id} className={`${cardClass} flex items-start justify-between gap-4`}>
-              <p className="text-slate-800">&ldquo;{note.body}&rdquo;</p>
-              <button
-                type="button"
-                onClick={() => handleReport(note.id)}
-                disabled={reported.has(note.id)}
-                className={`${buttonSecondary} shrink-0 px-3 py-1 text-xs`}
-                aria-label="Report this note"
-              >
-                {reported.has(note.id) ? 'Reported' : 'Report'}
-              </button>
+            <li key={note.id} className={`${cardClass} space-y-3`}>
+              <div className="flex items-start justify-between gap-4">
+                <p className="text-slate-800">&ldquo;{note.body}&rdquo;</p>
+                <button
+                  type="button"
+                  onClick={() => handleReport(note.id)}
+                  disabled={reported.has(note.id)}
+                  className={`${buttonSecondary} shrink-0 px-3 py-1 text-xs`}
+                  aria-label="Report this note"
+                >
+                  {reported.has(note.id) ? 'Reported' : 'Report'}
+                </button>
+              </div>
+              <div role="group" aria-label="Reactions" className="flex flex-wrap gap-2">
+                {REACTION_KINDS.map((kind) => {
+                  const on = mine.has(`${note.id}:${kind}`)
+                  const count = note.reactions[kind]
+                  return (
+                    <button
+                      key={kind}
+                      type="button"
+                      aria-pressed={on}
+                      aria-label={`${REACTION_LABEL[kind]}, ${count}`}
+                      onClick={() => handleReact(note.id, kind)}
+                      className={`rounded-full px-3 py-1 text-xs ring-1 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                        on ? 'bg-indigo-600 text-white ring-indigo-600' : 'bg-white text-slate-800 ring-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      {REACTION_LABEL[kind]}
+                      {count > 0 && <span className="ml-1 font-medium">{count}</span>}
+                    </button>
+                  )
+                })}
+              </div>
             </li>
           ))}
         </ul>

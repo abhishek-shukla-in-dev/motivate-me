@@ -1,5 +1,5 @@
 import type { Repo } from '../data/repo'
-import type { BadgeKey, Enrollment, TinyStep } from '../data/types'
+import { REACTION_KINDS, type BadgeKey, type Enrollment, type ReactionKind, type TinyStep } from '../data/types'
 import { daysBetween, type DayKey } from '../lib/time'
 import { isRealDay, MAX_TARGET_DAYS_AHEAD } from './goalTarget'
 import { MAX_BOOST_THEMES, MAX_NEW_BOOSTS_PER_DAY, pickDailyBoost } from './boost'
@@ -313,6 +313,14 @@ export async function postCheerNote(repo: Repo, raw: string, today: DayKey) {
   await repo.trackEvent('note_posted')
   await syncBadges(repo, today)
   return note
+}
+
+/** Reacts to a wall note, or takes the reaction back. Resolves true when it is now on. */
+export async function reactToCheerNote(repo: Repo, id: string, kind: ReactionKind): Promise<boolean> {
+  if (!REACTION_KINDS.includes(kind)) throw new UserError('That reaction is not available.')
+  const on = await repo.toggleReaction(id, kind)
+  if (on) await repo.trackEvent('note_reacted')
+  return on
 }
 
 export async function reportCheerNote(repo: Repo, id: string): Promise<void> {

@@ -96,11 +96,17 @@ export interface Badge {
   earnedAt: string
 }
 
+/** The ways to react to a wall note. The database accepts exactly these. */
+export const REACTION_KINDS = ['heart', 'strong', 'thanks'] as const
+export type ReactionKind = (typeof REACTION_KINDS)[number]
+
 export interface CheerNote {
   id: string
   body: string
   createdAt: string
   reportCount: number
+  /** How many people reacted with each kind. Anonymous: only the counts are known. */
+  reactions: Record<ReactionKind, number>
 }
 
 /** What the app owner sees about a friend. Counts only: never goal, step or note text. */

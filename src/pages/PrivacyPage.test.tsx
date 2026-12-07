@@ -22,6 +22,16 @@ describe('PrivacyPage', () => {
     }
   })
 
+  it('explains that reactions are anonymous, counted, and removed with the account', async () => {
+    page = await mountPage(<PrivacyPage />)
+    const text = page.text()
+
+    expect(text).toContain('Reactions.')
+    expect(text).toContain('other people see only how many people reacted, never who')
+    expect(text).toContain('deleted with your account')
+    expect(text).toContain('an export of an account includes that account\'s own reactions')
+  })
+
   it('says what is sent to the AI provider for each kind of idea, and nothing more', async () => {
     page = await mountPage(<PrivacyPage />)
     const text = page.text()

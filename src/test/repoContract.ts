@@ -214,6 +214,36 @@ export function describeRepoContract(name: string, makeRepo: () => Promise<Repo>
       expect((await repo.listCheerNotes()).some((n) => n.id === note.id)).toBe(true)
     })
 
+    it('reacts to a note, counts it, shows it as the person\'s own, and takes it back', async () => {
+      const note = await repo.postNote('A note to react to', '2030-02-01')
+      expect(note.reactions).toEqual({ heart: 0, strong: 0, thanks: 0 })
+
+      expect(await repo.toggleReaction(note.id, 'heart')).toBe(true)
+      expect(await repo.toggleReaction(note.id, 'thanks')).toBe(true)
+      const counted = (await repo.listCheerNotes()).find((n) => n.id === note.id)
+      expect(counted?.reactions).toEqual({ heart: 1, strong: 0, thanks: 1 })
+      const mine = await repo.listMyReactions([note.id])
+      expect(mine.map((r) => r.kind).sort()).toEqual(['heart', 'thanks'])
+      expect(mine.every((r) => r.noteId === note.id)).toBe(true)
+
+      expect(await repo.toggleReaction(note.id, 'heart')).toBe(false)
+      expect((await repo.listCheerNotes()).find((n) => n.id === note.id)?.reactions).toEqual({
+        heart: 0,
+        strong: 0,
+        thanks: 1,
+      })
+      expect(await repo.listMyReactions([note.id])).toEqual([{ noteId: note.id, kind: 'thanks' }])
+      expect(await repo.listMyReactions([])).toEqual([])
+    })
+
+    it('refuses a reaction on a note that does not exist, and a kind that does not exist', async () => {
+      await expect(repo.toggleReaction('00000000-0000-0000-0000-000000000fff', 'heart')).rejects.toThrow(
+        'That note is not available.',
+      )
+      const note = await repo.postNote('Another note to react to', '2030-02-02')
+      await expect(repo.toggleReaction(note.id, 'angry' as never)).rejects.toThrow('That reaction is not available.')
+    })
+
     it('takes feedback and analytics events without error', async () => {
       await expect(repo.sendFeedback('Contract feedback', 'today')).resolves.toBeUndefined()
       await expect(repo.trackEvent('contract_test', { ok: true })).resolves.toBeUndefined()

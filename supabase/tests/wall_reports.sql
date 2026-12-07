@@ -214,14 +214,15 @@ begin
   end if;
 end $$;
 
--- 5. What other people can read: no author, no day, no status. Only the wall columns.
+-- 5. What other people can read: no author, no day, no status. Only the wall columns and the
+-- reaction counts.
 do $$
 begin
   if (select array_agg(column_name::text order by column_name)
         from information_schema.columns
        where table_schema = 'public' and table_name = 'public_cheer_notes')
-     <> array['body', 'created_at', 'id', 'report_count'] then
-    raise exception 'FAIL the wall view exposes columns beyond body, created_at, id and report_count';
+     <> array['body', 'created_at', 'heart_count', 'id', 'report_count', 'strong_count', 'thanks_count'] then
+    raise exception 'FAIL the wall view exposes columns beyond the note, its report count and the reaction counts';
   end if;
 end $$;
 

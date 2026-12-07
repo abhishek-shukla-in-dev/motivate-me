@@ -415,11 +415,64 @@ describe('supabaseRepo: wall', () => {
       data: [{ id: 'n1', body: 'Keep going', created_at: '2026-12-07', report_count: null, user_id: 'secret' }],
     })
     const [note] = await repo.listCheerNotes()
-    expect(note).toEqual({ id: 'n1', body: 'Keep going', createdAt: '2026-12-07', reportCount: 0 })
+    expect(note).toEqual({
+      id: 'n1',
+      body: 'Keep going',
+      createdAt: '2026-12-07',
+      reportCount: 0,
+      reactions: { heart: 0, strong: 0, thanks: 0 },
+    })
     expect('userId' in note).toBe(false)
     expect(fake.last().name).toBe('public_cheer_notes')
     expect(callArgs(fake.last(), 'order')).toEqual(['created_at', { ascending: false }])
     expect(callArgs(fake.last(), 'limit')).toEqual([100])
+  })
+
+  it('reads the reaction counts from the wall view', async () => {
+    const { repo } = setup({
+      data: [{ id: 'n1', body: 'Hi', created_at: '2026-12-07', report_count: 0, heart_count: 4, strong_count: 2, thanks_count: 1 }],
+    })
+    expect((await repo.listCheerNotes())[0].reactions).toEqual({ heart: 4, strong: 2, thanks: 1 })
+  })
+
+  it('toggles a reaction through the database function and says whether it is now on', async () => {
+    const on = setup({ data: true })
+    expect(await on.repo.toggleReaction('n1', 'heart')).toBe(true)
+    expect(on.fake.last()).toMatchObject({
+      kind: 'rpc',
+      name: 'toggle_note_reaction',
+      args: { p_note_id: 'n1', p_kind: 'heart' },
+    })
+    const off = setup({ data: false })
+    expect(await off.repo.toggleReaction('n1', 'heart')).toBe(false)
+  })
+
+  it('shows the database\'s own refusals for reactions as they are, and hides other failures', async () => {
+    for (const code of ['P0001', 'P0002']) {
+      const { repo } = setup({ error: { message: 'That note is not available.', code } })
+      const failure = await repo.toggleReaction('n1', 'heart').catch((e: unknown) => e)
+      expect(failure).toBeInstanceOf(UserError)
+      expect((failure as Error).message).toBe('That note is not available.')
+    }
+    const other = setup({ error: { message: 'timeout', code: '57014' } })
+    expect(await other.repo.toggleReaction('n1', 'heart').catch((e: unknown) => e)).not.toBeInstanceOf(UserError)
+  })
+
+  it('reads only the person\'s own reactions on the notes shown', async () => {
+    const { repo, fake } = setup({ data: [{ note_id: 'n1', kind: 'heart' }, { note_id: 'n2', kind: 'thanks' }] })
+    expect(await repo.listMyReactions(['n1', 'n2'])).toEqual([
+      { noteId: 'n1', kind: 'heart' },
+      { noteId: 'n2', kind: 'thanks' },
+    ])
+    expect(fake.last().name).toBe('note_reactions')
+    expect(hasCall(fake.last(), 'eq', ['user_id', USER])).toBe(true)
+    expect(hasCall(fake.last(), 'in', ['note_id', ['n1', 'n2']])).toBe(true)
+  })
+
+  it('asks nothing when there are no notes to look up', async () => {
+    const { repo, fake } = setup({ data: [] })
+    expect(await repo.listMyReactions([])).toEqual([])
+    expect(fake.queries).toHaveLength(0)
   })
 
   it('counts the user\'s notes, for a day or in total', async () => {

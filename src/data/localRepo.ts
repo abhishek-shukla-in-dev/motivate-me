@@ -2,10 +2,11 @@ import { BOOSTS } from './boostLibrary'
 import { CHALLENGES } from './challenges'
 import type { Repo } from './repo'
 import { localOwnerApi } from './owner'
-import { DEFAULT_SETTINGS } from './types'
+import { DEFAULT_SETTINGS, REACTION_KINDS } from './types'
 import type {
   Badge,
   CheerNote,
+  ReactionKind,
   Checkin,
   Enrollment,
   EnrollmentStatus,
@@ -15,7 +16,8 @@ import type {
   RepeatingStep,
   TinyStep,
 } from './types'
-import { REPORT_HIDE_THRESHOLD } from '../domain/moderation'
+import { UserError } from '../domain/actions'
+import { MAX_REACTIONS_PER_DAY, REPORT_HIDE_THRESHOLD } from '../domain/moderation'
 import { dayKeyFor, type DayKey } from '../lib/time'
 
 export const LOCAL_STORAGE_KEY = 'motivate-me:v1'
@@ -42,6 +44,8 @@ interface LocalState {
   checkins: Checkin[]
   badges: Badge[]
   notes: StoredNote[]
+  /** Added after the first release, so older saved states do not have it. */
+  reactions?: Array<{ noteId: string; kind: ReactionKind; at: string }>
   feedback?: Array<{ body: string; page: string | null; createdAt: string }>
   events: Array<{ name: string; props?: EventProps; createdAt: string }>
 }
@@ -405,10 +409,11 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
     },
 
     async listCheerNotes() {
-      return load()
+      const state = load()
+      return state
         .notes.filter((n) => !n.hidden)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .map(toCheerNote)
+        .map((n) => toCheerNote(n, state.reactions ?? []))
     },
 
     async countMyNotes(day) {
@@ -429,7 +434,7 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
           hidden: false,
         }
         state.notes.push(note)
-        return toCheerNote(note)
+        return toCheerNote(note, state.reactions ?? [])
       })
     },
 
@@ -440,6 +445,32 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
         note.reporters.push(userId)
         if (note.reporters.length >= REPORT_HIDE_THRESHOLD) note.hidden = true
       })
+    },
+
+    async toggleReaction(noteId, kind) {
+      return update((state) => {
+        const note = state.notes.find((n) => n.id === noteId)
+        if (!REACTION_KINDS.includes(kind)) throw new UserError('That reaction is not available.')
+        if (!note || note.hidden) throw new UserError('That note is not available.')
+        const reactions = (state.reactions ??= [])
+        const index = reactions.findIndex((r) => r.noteId === noteId && r.kind === kind)
+        if (index >= 0) {
+          reactions.splice(index, 1)
+          return false
+        }
+        const today = nowIso().slice(0, 10)
+        if (reactions.filter((r) => r.at.slice(0, 10) === today).length >= MAX_REACTIONS_PER_DAY) {
+          throw new UserError('You have reacted a lot today. Come back tomorrow.')
+        }
+        reactions.push({ noteId, kind, at: nowIso() })
+        return true
+      })
+    },
+
+    async listMyReactions(noteIds) {
+      return (load().reactions ?? [])
+        .filter((r) => noteIds.includes(r.noteId))
+        .map(({ noteId, kind }) => ({ noteId, kind }))
     },
 
     async trackEvent(name, props) {
@@ -484,11 +515,16 @@ function withTerms(enrollment: Enrollment): Enrollment {
   }
 }
 
-function toCheerNote(note: StoredNote): CheerNote {
+function toCheerNote(note: StoredNote, reactions: Array<{ noteId: string; kind: ReactionKind }>): CheerNote {
+  const counts = { heart: 0, strong: 0, thanks: 0 }
+  for (const reaction of reactions) {
+    if (reaction.noteId === note.id) counts[reaction.kind] += 1
+  }
   return {
     id: note.id,
     body: note.body,
     createdAt: note.createdAt,
     reportCount: note.reporters.length,
+    reactions: counts,
   }
 }

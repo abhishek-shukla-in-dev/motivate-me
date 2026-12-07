@@ -243,6 +243,7 @@ describe('owner-admin: export', () => {
     ['badges', 'user_id'],
     ['cheer_notes', 'user_id'],
     ['cheer_note_reports', 'user_id'],
+    ['note_reactions', 'user_id'],
     ['analytics_events', 'user_id'],
     ['ai_requests', 'user_id'],
     ['feedback', 'user_id'],
