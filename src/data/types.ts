@@ -6,6 +6,8 @@ export interface Profile {
   timezone: string
   xp: number
   createdAt: string
+  /** Set when the user finishes their first step or skips the first run. Null until then. */
+  onboardedAt: string | null
 }
 
 export interface Boost {

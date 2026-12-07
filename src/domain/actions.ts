@@ -53,7 +53,29 @@ export async function completeTinyStep(repo: Repo, stepId: string, today: DayKey
   await repo.completeStep(stepId)
   await repo.addXp(XP.TINY_STEP)
   await repo.trackEvent('tiny_step_completed')
+  // Finishing any step ends the guided first run.
+  if (!(await repo.getProfile()).onboardedAt) {
+    await repo.completeOnboarding()
+  }
   return syncBadges(repo, today)
+}
+
+/**
+ * Guided first run: creates a goal and one two-minute step for today. Returns
+ * the step so the UI can point the user at it.
+ */
+export async function startFirstWin(
+  repo: Repo,
+  starter: { title: string; firstStep: string },
+  today: DayKey,
+) {
+  const goal = await repo.createGoal(starter.title.slice(0, 120))
+  return addTinyStep(repo, goal.id, starter.firstStep, today)
+}
+
+/** Ends the guided first run without a step. The user can still start anytime. */
+export async function skipOnboarding(repo: Repo): Promise<void> {
+  await repo.completeOnboarding()
 }
 
 export async function enrollInChallenge(repo: Repo, challengeId: string, today: DayKey) {

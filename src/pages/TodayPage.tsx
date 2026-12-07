@@ -10,8 +10,12 @@ import {
   completeTinyStep,
   loadTodayBoost,
   requestNewBoost,
+  skipOnboarding,
+  startFirstWin,
   toggleFavoriteBoost,
 } from '../domain/actions'
+import { FirstRunCard } from '../components/FirstRunCard'
+import type { StarterGoal } from '../data/starterGoals'
 import { BADGE_INFO } from '../domain/progress'
 import { currentStreak } from '../domain/streaks'
 import { friendlyError } from '../lib/errors'
@@ -24,7 +28,7 @@ const NO_GOALS: Goal[] = []
 const NO_STEPS: TinyStep[] = []
 
 export function TodayPage() {
-  const { repo, userId, today, refreshProfile, notify } = useApp()
+  const { repo, userId, profile, today, refreshProfile, notify } = useApp()
   const cardRef = useRef<HTMLDivElement>(null)
 
   const { data, reload } = useLoader(
@@ -94,12 +98,32 @@ export function TodayPage() {
   }
 
   async function handleComplete(stepId: string) {
+    const firstWin = !profile.onboardedAt
     try {
       const earned = await completeTinyStep(repo, stepId, today)
       reload()
       await refreshProfile()
-      notify('Nice work. +10 XP')
+      notify(firstWin ? 'Your first win is done. Welcome to Motivate Me! +10 XP' : 'Nice work. +10 XP')
       celebrate(earned)
+    } catch (error) {
+      notify(friendlyError(error))
+    }
+  }
+
+  async function handlePickStarter(starter: StarterGoal) {
+    try {
+      await startFirstWin(repo, starter, today)
+      reload()
+      notify('Your first win is ready. Finish it below.')
+    } catch (error) {
+      notify(friendlyError(error))
+    }
+  }
+
+  async function handleSkipOnboarding() {
+    try {
+      await skipOnboarding(repo)
+      await refreshProfile()
     } catch (error) {
       notify(friendlyError(error))
     }
@@ -117,6 +141,14 @@ export function TodayPage() {
 
   return (
     <>
+      {!profile.onboardedAt && (
+        <FirstRunCard
+          pendingStepText={nextStep?.text ?? null}
+          onPickStarter={handlePickStarter}
+          onSkip={handleSkipOnboarding}
+        />
+      )}
+
       <div className="flex items-center justify-between text-sm text-slate-700">
         <p>
           <span className="font-semibold text-indigo-900">{streak}</span>{' '}

@@ -11,9 +11,12 @@ import {
   postCheerNote,
   reportCheerNote,
   requestNewBoost,
+  skipOnboarding,
+  startFirstWin,
   toggleFavoriteBoost,
   UserError,
 } from './actions'
+import { STARTER_GOALS } from '../data/starterGoals'
 import { MAX_NEW_BOOSTS_PER_DAY } from './boost'
 
 const TODAY = '2026-12-06'
@@ -149,6 +152,56 @@ describe('actions on local repo', () => {
     await newGoalStep(freshRepo())
     expect(await freshRepo().listSteps()).toHaveLength(1)
     expect(JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) ?? '{}').profile.id).toBe(USER)
+  })
+})
+
+describe('guided first run', () => {
+  beforeEach(() => {
+    localStorage.removeItem(LOCAL_STORAGE_KEY)
+  })
+
+  it('starts new users unonboarded', async () => {
+    expect((await freshRepo().getProfile()).onboardedAt).toBeNull()
+  })
+
+  it('a starter creates a goal and one two-minute step for today', async () => {
+    const repo = freshRepo()
+    const starter = STARTER_GOALS[0]
+    const step = await startFirstWin(repo, starter, TODAY)
+
+    const goals = await repo.listGoals()
+    expect(goals.map((g) => g.title)).toEqual([starter.title])
+    expect(step.text).toBe(starter.firstStep)
+    expect(step.scheduledFor).toBe(TODAY)
+    expect(step.goalId).toBe(goals[0].id)
+  })
+
+  it('finishing the first step ends onboarding and keeps the first timestamp', async () => {
+    const repo = freshRepo()
+    const step = await startFirstWin(repo, STARTER_GOALS[1], TODAY)
+    await completeTinyStep(repo, step.id, TODAY)
+    const first = (await repo.getProfile()).onboardedAt
+    expect(first).not.toBeNull()
+
+    // A later completion does not move the timestamp.
+    const goal = await repo.createGoal('Another goal')
+    const second = await repo.addStep(goal.id, 'Second step', TODAY)
+    await completeTinyStep(repo, second.id, TODAY)
+    expect((await repo.getProfile()).onboardedAt).toBe(first)
+  })
+
+  it('skipping ends onboarding without creating anything', async () => {
+    const repo = freshRepo()
+    await skipOnboarding(repo)
+    expect((await repo.getProfile()).onboardedAt).not.toBeNull()
+    expect(await repo.listGoals()).toHaveLength(0)
+  })
+
+  it('rejects a starter with an empty first step', async () => {
+    const repo = freshRepo()
+    await expect(startFirstWin(repo, { title: 'Goal', firstStep: '  ' }, TODAY)).rejects.toBeInstanceOf(
+      UserError,
+    )
   })
 })
 

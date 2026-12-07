@@ -23,6 +23,8 @@ export interface Repo {
   getProfile(): Promise<Profile>
   updateProfile(patch: { displayName?: string; timezone?: string }): Promise<Profile>
   addXp(amount: number): Promise<void>
+  /** Marks onboarding as done. Idempotent: the first call sets the time, later calls do nothing. */
+  completeOnboarding(): Promise<void>
 
   listBoosts(): Promise<Boost[]>
   listFavoriteIds(): Promise<string[]>

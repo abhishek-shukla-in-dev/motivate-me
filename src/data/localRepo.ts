@@ -63,6 +63,7 @@ function initialState(userId: string, timezone: string): LocalState {
       timezone,
       xp: 0,
       createdAt,
+      onboardedAt: null,
     },
     favorites: [],
     boostOffsets: {},
@@ -129,6 +130,12 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
     async addXp(amount) {
       update((state) => {
         state.profile.xp += amount
+      })
+    },
+
+    async completeOnboarding() {
+      update((state) => {
+        state.profile.onboardedAt ??= nowIso()
       })
     },
 

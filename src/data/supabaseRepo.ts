@@ -57,6 +57,15 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
       return mapProfile(row)
     },
 
+    async completeOnboarding() {
+      await runIgnoringUnique(
+        from('profiles')
+          .update({ onboarded_at: new Date().toISOString() })
+          .eq('id', userId)
+          .is('onboarded_at', null),
+      )
+    },
+
     async updateProfile(patch) {
       const update: Row = {}
       if (patch.displayName !== undefined) update.display_name = patch.displayName
@@ -259,6 +268,7 @@ function mapProfile(row: Row): Profile {
     timezone: String(row.timezone),
     xp: Number(row.xp),
     createdAt: String(row.created_at),
+    onboardedAt: row.onboarded_at ? String(row.onboarded_at) : null,
   }
 }
 
