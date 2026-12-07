@@ -1,6 +1,8 @@
 import { BOOSTS } from './boostLibrary'
 import { CHALLENGES } from './challenges'
 import type { Repo } from './repo'
+import { localOwnerApi } from './owner'
+import { DEFAULT_SETTINGS } from './types'
 import type {
   Badge,
   CheerNote,
@@ -100,7 +102,11 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
       const raw = globalThis.localStorage.getItem(LOCAL_STORAGE_KEY)
       if (raw) {
         const parsed = JSON.parse(raw) as LocalState
-        if (parsed.profile?.id === userId) return parsed
+        if (parsed.profile?.id === userId) {
+          // Runs saved before terms were stored get them from the catalog.
+          parsed.enrollments = parsed.enrollments.map(withTerms)
+          return parsed
+        }
       }
     } catch {
       // Corrupt state falls through to a fresh state below.
@@ -120,6 +126,16 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
   }
 
   return {
+    owner: localOwnerApi,
+
+    async listLiveAnnouncements() {
+      return []
+    },
+
+    async getSettings() {
+      return { ...DEFAULT_SETTINGS }
+    },
+
     async getProfile() {
       return load().profile
     },
@@ -306,13 +322,15 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
       return load().checkins
     },
 
-    async enroll(challengeId, startDay) {
+    async enroll(challengeId, startDay, terms) {
       return update((state) => {
         const enrollment: Enrollment = {
           id: randomId(),
           challengeId,
           startDay,
           status: 'active',
+          durationDays: terms.durationDays,
+          xpReward: terms.xpReward,
         }
         state.enrollments.push(enrollment)
         return enrollment
@@ -413,6 +431,17 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
     async listFeedback() {
       return []
     },
+  }
+}
+
+/** Fills in the length and reward for a run saved before they were stored. */
+function withTerms(enrollment: Enrollment): Enrollment {
+  if (enrollment.durationDays !== undefined && enrollment.xpReward !== undefined) return enrollment
+  const challenge = CHALLENGES.find((c) => c.id === enrollment.challengeId)
+  return {
+    ...enrollment,
+    durationDays: enrollment.durationDays ?? challenge?.durationDays ?? 7,
+    xpReward: enrollment.xpReward ?? challenge?.xpReward ?? 0,
   }
 }
 

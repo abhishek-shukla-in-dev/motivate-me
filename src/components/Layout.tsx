@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useApp } from '../app/appContext'
 import { useAuth } from '../auth/authContext'
+import { dismissAnnouncement, loadDismissedAnnouncements } from '../lib/announcements'
+import type { Announcement } from '../data/types'
 import { buttonSecondary } from './ui'
 
 const NAV_ITEMS = [
@@ -19,6 +21,8 @@ export function Layout() {
   const { repo } = useApp()
   const location = useLocation()
   const [isOwner, setIsOwner] = useState(false)
+  const [announcements, setAnnouncements] = useState<Announcement[]>([])
+  const [dismissed, setDismissed] = useState<Set<number>>(() => loadDismissedAnnouncements())
 
   // The owner gets an extra "Friends" link. Anyone else sees nothing new.
   useEffect(() => {
@@ -36,6 +40,23 @@ export function Layout() {
     }
   }, [repo])
 
+  // A banner for the newest live announcement the person has not dismissed.
+  useEffect(() => {
+    let active = true
+    repo
+      .listLiveAnnouncements()
+      .then((list) => {
+        if (active) setAnnouncements(list)
+      })
+      .catch(() => {
+        // No banner if the announcement cannot load.
+      })
+    return () => {
+      active = false
+    }
+  }, [repo])
+  const banner = announcements.find((a) => !dismissed.has(a.id))
+
   const navItems = isOwner ? [...NAV_ITEMS, { to: '/owner', label: 'Friends' }] : NAV_ITEMS
 
   return (
@@ -46,6 +67,21 @@ export function Layout() {
       >
         Skip to content
       </a>
+
+      {banner && (
+        <div role="status" className="mx-auto mt-4 max-w-2xl px-4">
+          <div className="flex items-start justify-between gap-3 rounded-2xl bg-indigo-600 px-4 py-3 text-sm text-white shadow-sm">
+            <p>{banner.body}</p>
+            <button
+              type="button"
+              className="shrink-0 rounded-lg bg-white/15 px-2 py-1 font-medium hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-white"
+              onClick={() => setDismissed(dismissAnnouncement(banner.id))}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       <header className="mx-auto max-w-2xl px-4 pt-6">
         <div className="flex items-center justify-between gap-3">

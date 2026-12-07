@@ -38,7 +38,7 @@ const NO_GOALS: Goal[] = []
 const NO_STEPS: TinyStep[] = []
 
 export function TodayPage() {
-  const { repo, userId, profile, today, refreshProfile, notify } = useApp()
+  const { repo, userId, profile, settings, today, refreshProfile, notify } = useApp()
   const cardRef = useRef<HTMLDivElement>(null)
   // The guide card shows in three cases: during the first run, whenever the user
   // has no goal or no step (every login, until they close it), and when an
@@ -321,7 +321,7 @@ export function TodayPage() {
         )}
 
         <div className="border-t border-slate-200 pt-4">
-          <AddStepForm goals={goals} onAdd={handleAddStep} onSuggest={suggestIdeas} />
+          <AddStepForm goals={goals} onAdd={handleAddStep} onSuggest={settings.stepIdeasEnabled ? suggestIdeas : undefined} />
         </div>
       </section>
     </>

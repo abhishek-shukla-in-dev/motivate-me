@@ -1,4 +1,5 @@
 import type { DayKey } from '../lib/time'
+import type { OwnerApi } from './owner'
 import type {
   Badge,
   BadgeKey,
@@ -10,7 +11,10 @@ import type {
   Enrollment,
   EventProps,
   Goal,
+  Announcement,
   FeedbackItem,
+  AppSettings,
+  ChallengeTerms,
   FriendActivity,
   Profile,
   RepeatingStep,
@@ -62,7 +66,8 @@ export interface Repo {
   listChallenges(): Promise<Challenge[]>
   listEnrollments(): Promise<Enrollment[]>
   listCheckins(): Promise<Checkin[]>
-  enroll(challengeId: string, startDay: DayKey): Promise<Enrollment>
+  /** Starts a run. The terms are copied from the challenge, so later edits don't change this run. */
+  enroll(challengeId: string, startDay: DayKey, terms: ChallengeTerms): Promise<Enrollment>
   setEnrollmentStatus(id: string, status: EnrollmentStatus): Promise<void>
   checkIn(enrollmentId: string, dayNumber: number, day: DayKey): Promise<void>
 
@@ -85,4 +90,12 @@ export interface Repo {
   listFriendsActivity(): Promise<FriendActivity[]>
   /** Owner only. Most recent first. */
   listFeedback(): Promise<FeedbackItem[]>
+
+  /** Announcements that are live right now. The database only returns live ones. */
+  listLiveAnnouncements(): Promise<Announcement[]>
+  /** The owner's switches. Readable by everyone signed in; local mode uses the defaults. */
+  getSettings(): Promise<AppSettings>
+
+  /** Owner-only operations (moderation, accounts, content). Each one is refused server-side for anyone else. */
+  owner: OwnerApi
 }

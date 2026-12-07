@@ -17,7 +17,7 @@ import { suggestIdeas } from '../lib/stepIdeas'
 import { useLoader } from '../lib/useLoader'
 
 export function GoalsPage() {
-  const { repo, today, refreshProfile, notify } = useApp()
+  const { repo, settings, today, refreshProfile, notify } = useApp()
   const [title, setTitle] = useState('')
   const [renamingId, setRenamingId] = useState<string | null>(null)
 
@@ -153,7 +153,7 @@ export function GoalsPage() {
               )}
             </div>
 
-            <AddStepForm goals={goals} fixedGoalId={goal.id} onAdd={handleAddStep} onSuggest={suggestIdeas} />
+            <AddStepForm goals={goals} fixedGoalId={goal.id} onAdd={handleAddStep} onSuggest={settings.stepIdeasEnabled ? suggestIdeas : undefined} />
 
             {goalRepeats.length > 0 && (
               <div className="space-y-2">

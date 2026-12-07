@@ -28,7 +28,7 @@ export function PrivacyPage() {
             <strong>Step ideas.</strong> When you tap &ldquo;Get step ideas&rdquo;, the title of that goal is
             sent to Anthropic, the AI provider, which writes a few suggested steps. Nothing else is sent: not
             your name, email or account ID. The suggestions are not saved unless you add them as steps. We keep
-            only the time of each request, so we can limit it to 10 a day. Anthropic handles the goal title under
+            the time, model, token counts and outcome of each request, so we can limit it to 10 a day and track cost. Anthropic handles the goal title under
             its own data policies.
           </p>
           <p>
@@ -36,6 +36,36 @@ export function PrivacyPage() {
             can also see a summary for each other member: their display name, when they last finished a step,
             how many steps they finished and on how many days in the last 7, and their XP. The summary never
             includes goal, step or note text, and other members cannot see it.
+          </p>
+          <p>
+            <strong>Owner moderation.</strong> The app owner can see the text of wall notes that were reported or
+            hidden, together with the display name of the person who posted each one. The owner can hide a note,
+            show it again, or delete it. Hiding and showing again are reversible. The owner can also pause new
+            notes for everyone. Notes are never linked to an email address in the owner&apos;s view.
+          </p>
+          <p>
+            <strong>Owner account actions.</strong> The owner can rename an account&apos;s display name, block an
+            account, unblock it, export it, or delete it. Blocking stops new sign-ins and hides that
+            account&apos;s wall notes. A session that is already open can continue for up to about an hour
+            before it stops working. Deleting an account from this page removes the same data as deleting it
+            yourself, as described above. An export is a copy of that account&apos;s records, including its
+            email address, and is downloaded to the owner&apos;s computer. The owner&apos;s account list shows
+            display names and counts only, never email addresses.
+          </p>
+          <p>
+            <strong>Owner audit log.</strong> Every owner action (for example, hiding a note, blocking an
+            account or changing a switch) is recorded with the time, the action, and the ID of the account or
+            item it touched. The log never contains the text of notes, feedback, announcements or goals.
+          </p>
+          <p>
+            <strong>AI usage records.</strong> For each step-ideas request we keep the time, the model name, the
+            number of input and output tokens, and whether it succeeded. These are counts, not message content.
+            They are used to limit usage and estimate cost. The app owner can see the totals across all users.
+          </p>
+          <p>
+            <strong>Feedback status and announcements.</strong> Feedback is marked new, reviewed or done by the
+            owner. An announcement is a short message shown to everyone signed in while it is live. Dismissing
+            one is remembered only in your browser and is not sent to us.
           </p>
           <p>
             Your data is stored by Supabase (database and sign-in) and the app is served by Vercel. Motivate

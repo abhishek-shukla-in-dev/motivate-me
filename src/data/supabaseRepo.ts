@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Repo } from './repo'
+import { createSupabaseOwnerApi } from './owner'
 import type {
   Badge,
   BadgeKey,
@@ -16,7 +17,9 @@ import type {
   RepeatingStep,
   TinyStep,
   Boost,
+  AppSettings,
 } from './types'
+import { DEFAULT_SETTINGS } from './types'
 import type { DayKey } from '../lib/time'
 import { UserError } from '../domain/actions'
 
@@ -55,6 +58,13 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
   }
 
   return {
+    owner: createSupabaseOwnerApi(client),
+
+    async getSettings() {
+      const rows = await run<Row[]>(from('app_settings').select('key, value'))
+      return mapSettings(rows)
+    },
+
     async getProfile() {
       const row = await run<Row>(from('profiles').select('*').eq('id', userId).single())
       return mapProfile(row)
@@ -84,7 +94,7 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
     },
 
     async listBoosts() {
-      const rows = await run<Row[]>(from('boosts').select('*').order('id'))
+      const rows = await run<Row[]>(from('boosts').select('*').eq('active', true).order('id'))
       return rows.map(mapBoost)
     },
 
@@ -237,7 +247,7 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
     },
 
     async listChallenges() {
-      const rows = await run<Row[]>(from('challenges').select('*').order('id'))
+      const rows = await run<Row[]>(from('challenges').select('*').eq('active', true).order('id'))
       return rows.map(mapChallenge)
     },
 
@@ -253,10 +263,17 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
       return rows.map(mapCheckin)
     },
 
-    async enroll(challengeId, startDay) {
+    async enroll(challengeId, startDay, terms) {
       const row = await run<Row>(
         from('challenge_enrollments')
-          .insert({ user_id: userId, challenge_id: challengeId, start_day: startDay })
+          .insert({
+            user_id: userId,
+            challenge_id: challengeId,
+            start_day: startDay,
+            // The database copies these from the challenge; the values here must match.
+            duration_days: terms.durationDays,
+            xp_reward: terms.xpReward,
+          })
           .select()
           .single(),
       )
@@ -355,6 +372,16 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
       const rows = await run<Row[]>(client.rpc('owner_feedback'))
       return rows.map(mapFeedbackItem)
     },
+
+    async listLiveAnnouncements() {
+      // Row-level security returns only the live ones.
+      const rows = await run<Row[]>(from('announcements').select('id, body, ends_at').order('created_at', { ascending: false }))
+      return rows.map((row) => ({
+        id: Number(row.id),
+        body: String(row.body),
+        endsAt: row.ends_at ? String(row.ends_at) : null,
+      }))
+    },
   }
 }
 
@@ -410,10 +437,12 @@ function mapFriendActivity(row: Row): FriendActivity {
 
 function mapFeedbackItem(row: Row): FeedbackItem {
   return {
+    id: Number(row.feedback_id),
     createdAt: String(row.created_at),
     displayName: String(row.display_name),
     page: row.page ? String(row.page) : null,
     body: String(row.body),
+    status: row.feedback_status as FeedbackItem['status'],
   }
 }
 
@@ -442,6 +471,8 @@ function mapEnrollment(row: Row): Enrollment {
     challengeId: String(row.challenge_id),
     startDay: String(row.start_day),
     status: row.status as EnrollmentStatus,
+    durationDays: Number(row.duration_days),
+    xpReward: Number(row.xp_reward),
   }
 }
 
@@ -466,5 +497,16 @@ function mapNote(row: Row): CheerNote {
     body: String(row.body),
     createdAt: String(row.created_at),
     reportCount: Number(row.report_count ?? 0),
+  }
+}
+
+function mapSettings(rows: Row[]): AppSettings {
+  const values = new Map(rows.map((row) => [String(row.key), row.value]))
+  return {
+    wallEnabled: values.has('wall_enabled') ? values.get('wall_enabled') === true : DEFAULT_SETTINGS.wallEnabled,
+    stepIdeasEnabled: values.has('step_ideas_enabled')
+      ? values.get('step_ideas_enabled') === true
+      : DEFAULT_SETTINGS.stepIdeasEnabled,
+    aiDailyGlobalLimit: Number(values.get('ai_daily_global_limit') ?? DEFAULT_SETTINGS.aiDailyGlobalLimit),
   }
 }

@@ -1,4 +1,3 @@
-import { CHALLENGES } from '../data/challenges'
 import type { Repo } from '../data/repo'
 import type { BadgeKey, Enrollment } from '../data/types'
 import { daysBetween, type DayKey } from '../lib/time'
@@ -17,18 +16,15 @@ export function challengeDayNumber(startDay: DayKey, today: DayKey): number {
   return daysBetween(startDay, today) + 1
 }
 
-function findChallenge(id: string) {
-  return CHALLENGES.find((c) => c.id === id)
-}
-
-/** Ends active enrollments whose challenge window has passed without completion. */
+/**
+ * Ends active enrollments whose window has passed without completion. Uses the
+ * length copied into each run, so editing or retiring a challenge doesn't change it.
+ */
 export async function syncChallenges(repo: Repo, today: DayKey): Promise<void> {
   const enrollments = await repo.listEnrollments()
   for (const enrollment of enrollments) {
     if (enrollment.status !== 'active') continue
-    const challenge = findChallenge(enrollment.challengeId)
-    if (!challenge) continue
-    if (challengeDayNumber(enrollment.startDay, today) > challenge.durationDays) {
+    if (challengeDayNumber(enrollment.startDay, today) > enrollment.durationDays) {
       await repo.setEnrollmentStatus(enrollment.id, 'ended')
     }
   }
@@ -174,14 +170,18 @@ export async function skipOnboarding(repo: Repo): Promise<void> {
 }
 
 export async function enrollInChallenge(repo: Repo, challengeId: string, today: DayKey) {
-  const challenge = findChallenge(challengeId)
+  // Only challenges that are still offered can be started.
+  const challenge = (await repo.listChallenges()).find((c) => c.id === challengeId)
   if (!challenge) throw new UserError('That challenge is not available.')
   await syncChallenges(repo, today)
   const enrollments = await repo.listEnrollments()
   if (enrollments.some((e) => e.challengeId === challengeId && e.status === 'active')) {
     throw new UserError('You are already in this challenge.')
   }
-  const enrollment = await repo.enroll(challengeId, today)
+  const enrollment = await repo.enroll(challengeId, today, {
+    durationDays: challenge.durationDays,
+    xpReward: challenge.xpReward,
+  })
   await repo.trackEvent('challenge_enrolled', { challengeId })
   return enrollment
 }
@@ -194,11 +194,8 @@ export async function checkInToChallenge(repo: Repo, enrollmentId: string, today
   if (!enrollment || enrollment.status !== 'active') {
     throw new UserError('This challenge is no longer active.')
   }
-  const challenge = findChallenge(enrollment.challengeId)
-  if (!challenge) throw new UserError('That challenge is not available.')
-
   const dayNumber = challengeDayNumber(enrollment.startDay, today)
-  if (dayNumber < 1 || dayNumber > challenge.durationDays) {
+  if (dayNumber < 1 || dayNumber > enrollment.durationDays) {
     throw new UserError('Today is outside this challenge window.')
   }
 
@@ -207,12 +204,12 @@ export async function checkInToChallenge(repo: Repo, enrollmentId: string, today
 
   await repo.checkIn(enrollmentId, dayNumber, today)
   await repo.addXp(XP.CHECKIN)
-  await repo.trackEvent('challenge_checkin', { challengeId: challenge.id, dayNumber })
+  await repo.trackEvent('challenge_checkin', { challengeId: enrollment.challengeId, dayNumber })
 
-  if (mine.length + 1 >= challenge.durationDays) {
+  if (mine.length + 1 >= enrollment.durationDays) {
     await repo.setEnrollmentStatus(enrollmentId, 'completed')
-    await repo.addXp(challenge.xpReward)
-    await repo.trackEvent('challenge_completed', { challengeId: challenge.id })
+    await repo.addXp(enrollment.xpReward)
+    await repo.trackEvent('challenge_completed', { challengeId: enrollment.challengeId })
   }
   return syncBadges(repo, today)
 }

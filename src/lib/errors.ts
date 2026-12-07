@@ -6,3 +6,15 @@ export function friendlyError(error: unknown): string {
   console.error(error)
   return 'Something went wrong. Please try again.'
 }
+
+/** Reads the message a server function sent with an error response, if there is one. */
+export async function functionErrorMessage(error: unknown): Promise<string | null> {
+  const response = (error as { context?: unknown } | null)?.context
+  if (!(response instanceof Response)) return null
+  try {
+    const body = (await response.json()) as { error?: unknown }
+    return typeof body.error === 'string' ? body.error : null
+  } catch {
+    return null
+  }
+}

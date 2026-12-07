@@ -27,6 +27,8 @@ const enrollment: Enrollment = {
   challengeId: 'read-10',
   startDay: '2026-12-01',
   status: 'active',
+  durationDays: 7,
+  xpReward: 100,
 }
 
 function input(overrides: Partial<RecapInput> = {}): RecapInput {
@@ -103,7 +105,7 @@ describe('buildWeeklyRecap', () => {
     const recap = buildWeeklyRecap(
       input({
         challenges: [challenge, other],
-        enrollments: [enrollment, { id: 'e2', challengeId: 'walk-20', startDay: '2026-12-01', status: 'active' }],
+        enrollments: [enrollment, { id: 'e2', challengeId: 'walk-20', startDay: '2026-12-01', status: 'active', durationDays: 7, xpReward: 100 }],
         checkins: [
           { enrollmentId: 'e2', dayNumber: 1, dayKey: '2026-12-02' },
           { enrollmentId: 'e1', dayNumber: 1, dayKey: '2026-12-02' },

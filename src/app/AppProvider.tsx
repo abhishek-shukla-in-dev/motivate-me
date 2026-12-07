@@ -3,7 +3,7 @@ import { useAuth } from '../auth/authContext'
 import { createLocalRepo } from '../data/localRepo'
 import type { Repo } from '../data/repo'
 import { createSupabaseRepo } from '../data/supabaseRepo'
-import type { Profile } from '../data/types'
+import { DEFAULT_SETTINGS, type AppSettings, type Profile } from '../data/types'
 import { friendlyError } from '../lib/errors'
 import { supabase } from '../lib/supabase'
 import { loadReminderSettings, saveReminderSettings, shouldFireReminder } from '../lib/reminders'
@@ -22,6 +22,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [mode, userId])
 
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [now, setNow] = useState(() => new Date())
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
@@ -57,6 +58,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         if (!cancelled) setLoadError(friendlyError(error))
       }
+      // Switches are optional for the UI: if they fail, the defaults apply and the server still enforces them.
+      try {
+        const loadedSettings = await repo.getSettings()
+        if (!cancelled) setSettings(loadedSettings)
+      } catch {
+        // Keep the defaults.
+      }
     })()
     return () => {
       cancelled = true
@@ -68,13 +76,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setProfile(await repo.getProfile())
   }, [repo])
 
+  const refreshSettings = useCallback(async () => {
+    if (!repo) return
+    setSettings(await repo.getSettings())
+  }, [repo])
+
   const timezone = profile?.timezone ?? detectTimezone()
   const today = dayKeyFor(now, timezone)
 
   const value = useMemo<AppContextValue | null>(() => {
     if (!repo || !userId || !profile) return null
-    return { repo, userId, profile, today, refreshProfile, notify }
-  }, [repo, userId, profile, today, refreshProfile, notify])
+    return { repo, userId, profile, settings, today, refreshProfile, refreshSettings, notify }
+  }, [repo, userId, profile, settings, today, refreshProfile, refreshSettings, notify])
 
   if (loadError) {
     return <p role="alert" className="p-6 text-center text-rose-700">{loadError}</p>

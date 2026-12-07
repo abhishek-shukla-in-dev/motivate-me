@@ -457,6 +457,32 @@ describe('feedback', () => {
     expect(await repo.listFriendsActivity()).toEqual([])
     expect(await repo.listFeedback()).toEqual([])
   })
+
+  it('will not start a challenge that is no longer offered', async () => {
+    const base = freshRepo()
+    const repo: Repo = { ...base, listChallenges: async () => [] }
+    await expect(enrollInChallenge(repo, 'read-10', TODAY)).rejects.toBeInstanceOf(UserError)
+    expect(await base.listEnrollments()).toHaveLength(0)
+  })
+
+  it('finishes a run on the length and reward it started with', async () => {
+    const repo = freshRepo()
+    const enrollment = await repo.enroll('read-10', TODAY, { durationDays: 2, xpReward: 30 })
+    await checkInToChallenge(repo, enrollment.id, TODAY)
+    await checkInToChallenge(repo, enrollment.id, nextDay(TODAY))
+    const finished = (await repo.listEnrollments()).find((e) => e.id === enrollment.id)
+    expect(finished?.status).toBe('completed')
+    expect(await xp(repo)).toBeGreaterThanOrEqual(XP.CHECKIN * 2 + 30)
+  })
+
+  it('ends a run after its own length, even if the challenge is changed later', async () => {
+    const repo = freshRepo()
+    const enrollment = await repo.enroll('read-10', TODAY, { durationDays: 2, xpReward: 30 })
+    // Three days later, the run's two-day window is over.
+    await enrollInChallenge(repo, 'walk-20', nextDay(nextDay(TODAY)))
+    const ended = (await repo.listEnrollments()).find((e) => e.id === enrollment.id)
+    expect(ended?.status).toBe('ended')
+  })
 })
 
 function nextDay(day: string): string {

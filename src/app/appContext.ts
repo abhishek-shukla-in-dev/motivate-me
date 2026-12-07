@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { Repo } from '../data/repo'
-import type { Profile } from '../data/types'
+import type { AppSettings, Profile } from '../data/types'
 import type { DayKey } from '../lib/time'
 
 export interface AppContextValue {
@@ -9,7 +9,10 @@ export interface AppContextValue {
   profile: Profile
   /** Today's calendar day in the user's timezone. */
   today: DayKey
+  /** The owner's switches. Defaults until the first load. */
+  settings: AppSettings
   refreshProfile: () => Promise<void>
+  refreshSettings: () => Promise<void>
   /** Shows a short, polite status message. */
   notify: (message: string) => void
 }

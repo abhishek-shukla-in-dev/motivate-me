@@ -7,7 +7,7 @@ import { friendlyError } from '../lib/errors'
 import { useLoader } from '../lib/useLoader'
 
 export function WallPage() {
-  const { repo, today, refreshProfile, notify } = useApp()
+  const { repo, settings, today, refreshProfile, notify } = useApp()
   const [body, setBody] = useState('')
   const [reported, setReported] = useState<Set<string>>(new Set())
 
@@ -53,36 +53,45 @@ export function WallPage() {
 
   return (
     <>
-      <section aria-labelledby="post-heading" className={cardClass}>
-        <h2 id="post-heading" className="text-lg font-semibold text-slate-900">
-          Leave a note of encouragement
-        </h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Notes are anonymous. Keep them kind. {remaining} of {MAX_NOTES_PER_DAY} left today.
-        </p>
-        <form onSubmit={handlePost} className="mt-3 space-y-2">
-          <label className="sr-only" htmlFor="note-body">
-            Your note
-          </label>
-          <textarea
-            id="note-body"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            maxLength={MAX_NOTE_LENGTH}
-            rows={3}
-            placeholder="You are closer than you think."
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-indigo-600"
-          />
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-slate-500" aria-live="polite">
-              {body.length}/{MAX_NOTE_LENGTH}
-            </p>
-            <button type="submit" disabled={!body.trim() || remaining === 0} className={buttonPrimary}>
-              Post anonymously
-            </button>
-          </div>
-        </form>
-      </section>
+      {settings.wallEnabled ? (
+        <section aria-labelledby="post-heading" className={cardClass}>
+          <h2 id="post-heading" className="text-lg font-semibold text-slate-900">
+            Leave a note of encouragement
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Notes are anonymous. Keep them kind. {remaining} of {MAX_NOTES_PER_DAY} left today.
+          </p>
+          <form onSubmit={handlePost} className="mt-3 space-y-2">
+            <label className="sr-only" htmlFor="note-body">
+              Your note
+            </label>
+            <textarea
+              id="note-body"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              maxLength={MAX_NOTE_LENGTH}
+              rows={3}
+              placeholder="You are closer than you think."
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-indigo-600"
+            />
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-slate-500" aria-live="polite">
+                {body.length}/{MAX_NOTE_LENGTH}
+              </p>
+              <button type="submit" disabled={!body.trim() || remaining === 0} className={buttonPrimary}>
+                Post anonymously
+              </button>
+            </div>
+          </form>
+        </section>
+      ) : (
+        <section aria-labelledby="post-heading" className={cardClass}>
+          <h2 id="post-heading" className="text-lg font-semibold text-slate-900">
+            The wall is resting
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">New notes are paused for now. You can still read the wall.</p>
+        </section>
+      )}
 
       <section aria-labelledby="wall-heading" className="space-y-3">
         <h2 id="wall-heading" className="text-lg font-semibold text-slate-900">

@@ -52,7 +52,13 @@ export interface Challenge {
 
 export type EnrollmentStatus = 'active' | 'completed' | 'ended'
 
-export interface Enrollment {
+/** A challenge's length and reward, copied when a run starts. */
+export interface ChallengeTerms {
+  durationDays: number
+  xpReward: number
+}
+
+export interface Enrollment extends ChallengeTerms {
   id: string
   challengeId: string
   startDay: DayKey
@@ -97,13 +103,42 @@ export interface FriendActivity {
   xp: number
 }
 
+export type FeedbackStatus = 'new' | 'reviewed' | 'done'
+
 export interface FeedbackItem {
+  id: number
   createdAt: string
   displayName: string
   page: string | null
   body: string
+  status: FeedbackStatus
+}
+
+/** A short message from the app owner, shown to everyone while it is live. */
+export interface Announcement {
+  id: number
+  body: string
+  /** Null when the owner keeps it up until ending it. */
+  endsAt: string | null
 }
 
 export interface EventProps {
   [key: string]: string | number | boolean
+}
+
+/** Switches the app owner controls. Everyone reads them; only the owner changes them. */
+export interface AppSettings {
+  /** When false, the wall takes no new notes. */
+  wallEnabled: boolean
+  /** When false, "Get step ideas" is hidden and the server refuses the request. */
+  stepIdeasEnabled: boolean
+  /** Step-idea requests allowed per day across all users. */
+  aiDailyGlobalLimit: number
+}
+
+/** Used in local mode, and before the first load. Matches the migration defaults. */
+export const DEFAULT_SETTINGS: AppSettings = {
+  wallEnabled: true,
+  stepIdeasEnabled: true,
+  aiDailyGlobalLimit: 200,
 }
