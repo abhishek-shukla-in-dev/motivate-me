@@ -116,6 +116,9 @@ Deno.serve(async (req) => {
         console.error('block failed', error.message)
         return json({ error: 'Could not block that account. Try again.' }, 500)
       }
+      // The ban stops new sign-ins and token refreshes. A token already in use keeps working
+      // until it expires (up to an hour, jwt_expiry in config). Ending it sooner would need
+      // the user's own token, which this function does not have.
       // Their wall notes come down with the block.
       const { data: hidden, error: hideError } = await caller.rpc('owner_hide_account_notes', {
         p_user_id: userId,

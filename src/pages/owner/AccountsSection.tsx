@@ -56,7 +56,7 @@ export function AccountsSection() {
   return (
     <OwnerSection title="Accounts">
       <p className="text-sm text-slate-600">
-          Names and counts only. Blocking signs the person out and hides their wall notes. Deleting removes their
+          Names and counts only. Blocking stops sign-ins and hides their wall notes. A session already open ends within an hour. Deleting removes their
           account and data for good. Export gives a copy of their data first.
         </p>
 
