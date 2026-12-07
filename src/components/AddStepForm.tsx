@@ -11,17 +11,19 @@ interface AddStepFormProps {
 }
 
 export function AddStepForm({ goals, fixedGoalId, onAdd }: AddStepFormProps) {
-  const [goalId, setGoalId] = useState(fixedGoalId ?? goals[0]?.id ?? '')
+  // Only the user's explicit pick is stored. The goal actually used is derived,
+  // so it stays valid when goals load after this form mounts or a goal is archived.
+  const [pickedGoalId, setPickedGoalId] = useState('')
+  const goalId = fixedGoalId ?? (goals.some((g) => g.id === pickedGoalId) ? pickedGoalId : (goals[0]?.id ?? ''))
   const [text, setText] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    const selected = fixedGoalId ?? goalId
-    if (!selected) return
+    if (!goalId) return
     setSubmitting(true)
     try {
-      await onAdd(selected, text)
+      await onAdd(goalId, text)
       setText('')
     } finally {
       setSubmitting(false)
@@ -44,7 +46,7 @@ export function AddStepForm({ goals, fixedGoalId, onAdd }: AddStepFormProps) {
           <select
             id="step-goal"
             value={goalId}
-            onChange={(e) => setGoalId(e.target.value)}
+            onChange={(e) => setPickedGoalId(e.target.value)}
             className={`${inputClass} sm:w-48`}
           >
             {goals.map((g) => (
@@ -65,7 +67,11 @@ export function AddStepForm({ goals, fixedGoalId, onAdd }: AddStepFormProps) {
           maxLength={120}
           className={inputClass}
         />
-        <button type="submit" disabled={submitting || text.trim().length === 0} className={buttonPrimary}>
+        <button
+          type="submit"
+          disabled={submitting || text.trim().length === 0}
+          className={`${buttonPrimary} shrink-0 whitespace-nowrap`}
+        >
           Add for today
         </button>
       </div>

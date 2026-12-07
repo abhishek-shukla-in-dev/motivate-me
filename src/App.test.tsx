@@ -85,6 +85,33 @@ describe('App (local mode smoke test)', () => {
     expect(container.textContent).not.toContain('Start with one small win')
   })
 
+  it('adds a tiny step from the Today form for a user whose goals load after mount', async () => {
+    localStorage.setItem(LOCAL_USER_KEY, ONBOARDED_USER)
+    const repo = createLocalRepo(ONBOARDED_USER, 'UTC')
+    await repo.completeOnboarding()
+    await repo.createGoal('Read more')
+
+    await act(async () => {
+      root.render(<App />)
+    })
+    await flush()
+
+    const input = container.querySelector<HTMLInputElement>('#step-text')!
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    await act(async () => {
+      setter.call(input, 'Read the first paragraph')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const add = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Add for today')!
+    await act(async () => {
+      add.click()
+    })
+    await flush()
+
+    expect(container.textContent).toContain('Read the first paragraph')
+    expect(container.textContent).toContain('0/1 steps done today')
+  })
+
   it('shows the weekly recap for a new user with an empty week', async () => {
     window.history.pushState({}, '', '/recap')
     await act(async () => {
