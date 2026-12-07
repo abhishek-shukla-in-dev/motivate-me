@@ -54,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       options: { emailRedirectTo: window.location.origin },
     })
     if (error?.code === 'email_address_not_authorized') {
-      throw new UserError('Email links are only available to the app owner. Please use "Continue with Google".')
+      throw new UserError('Email links are only available to the admin. Please use "Continue with Google".')
     }
     if (error?.code === 'over_email_send_rate_limit') {
       throw new UserError('Too many sign-in emails right now. Please use "Continue with Google" instead.')

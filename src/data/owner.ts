@@ -316,7 +316,7 @@ export function createSupabaseOwnerApi(client: SupabaseClient): OwnerApi {
   }
 }
 
-const UNAVAILABLE = 'Owner tools are only available in the live app.'
+const UNAVAILABLE = 'Admin tools are only available in the live app.'
 
 export const localOwnerApi: OwnerApi = {
   async listRecentActions() {

@@ -76,20 +76,20 @@ describe('LoginPage', () => {
 
   it('keeps the email link available as an owner-only fallback', async () => {
     await render(makeAuth())
-    expect(container.textContent).toContain('Owner sign-in with an email link')
+    expect(container.textContent).toContain('Admin sign-in with an email link')
     expect(container.textContent).toContain('Everyone else should use Google')
   })
 
   it('shows a friendly message when the email is not allowed', async () => {
     const sendMagicLink = vi
       .fn()
-      .mockRejectedValue(new UserError('Email links are only available to the app owner. Please use "Continue with Google".'))
+      .mockRejectedValue(new UserError('Email links are only available to the admin. Please use "Continue with Google".'))
     await render(makeAuth({ sendMagicLink }))
 
     await submitEmail('friend@example.com')
 
     expect(sendMagicLink).toHaveBeenCalledWith('friend@example.com')
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain('only available to the app owner')
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('only available to the admin')
   })
 
   it('shows a generic message and re-enables the button when Google sign-in fails', async () => {

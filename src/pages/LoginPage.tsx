@@ -61,11 +61,11 @@ export function LoginPage() {
 
             <details className="rounded-xl bg-slate-50 p-3 text-sm">
               <summary className="cursor-pointer font-medium text-slate-700">
-                Owner sign-in with an email link
+                Admin sign-in with an email link
               </summary>
               <form onSubmit={handleSubmit} className="mt-3 space-y-3">
                 <p className="text-slate-600">
-                  Email links only work for the app owner. Everyone else should use Google.
+                  Email links only work for the admin. Everyone else should use Google.
                 </p>
                 <label htmlFor="email" className="block font-medium text-slate-700">
                   Email

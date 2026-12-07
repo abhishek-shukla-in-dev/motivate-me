@@ -8,7 +8,7 @@ import { friendlyError } from '../lib/errors'
 export function FeedbackPage() {
   const { repo } = useApp()
   const location = useLocation()
-  // The header link passes the page the user came from, so the owner knows where it happened.
+  // The header link passes the page the user came from, so the admin knows where it happened.
   const from = (location.state as { from?: string } | null)?.from ?? null
   const [body, setBody] = useState('')
   const [sending, setSending] = useState(false)
@@ -37,7 +37,7 @@ export function FeedbackPage() {
           Send feedback
         </h1>
         <p className="text-sm text-slate-600">
-          Tell the app owner what is broken, confusing or missing. Only the owner reads it, along with the
+          Tell the admin what is broken, confusing or missing. Only the admin reads it, along with the
           name of the page you sent it from.
         </p>
         {sent && (

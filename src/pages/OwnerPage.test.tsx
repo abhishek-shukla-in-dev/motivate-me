@@ -100,7 +100,7 @@ describe('OwnerPage', () => {
 
   it('tells anyone who is not the owner that the page is not for them', async () => {
     await render(repoFor(false, [{ displayName: 'Asha', lastActiveDay: TODAY, stepsLast7: 3, daysActiveLast7: 2, xp: 40 }]))
-    expect(container.textContent).toContain('only for the app owner')
+    expect(container.textContent).toContain('only for the admin')
     expect(container.textContent).not.toContain('Asha')
   })
 
@@ -216,7 +216,7 @@ describe('OwnerPage', () => {
     expect(container.textContent).toContain('Blocked')
     expect(container.textContent).toContain('last sign-in never')
     expect(container.textContent).not.toContain('@')
-    expect(container.textContent).toContain('Owner accounts can only be changed in the database.')
+    expect(container.textContent).toContain('Admin accounts can only be changed in the database.')
     expect(buttonByText(container, 'Unblock')).toBeTruthy()
   })
 

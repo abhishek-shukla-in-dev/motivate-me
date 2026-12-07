@@ -586,7 +586,7 @@ describe('App (local mode smoke test)', () => {
       })
       await flush()
       expect(container.querySelector('nav[aria-label="Main"] a[href="/owner"]')).toBeNull()
-      expect(container.textContent).toContain('only for the app owner')
+      expect(container.textContent).toContain('only for the admin')
     })
   })
 })

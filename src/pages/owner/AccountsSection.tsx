@@ -69,7 +69,7 @@ export function AccountsSection() {
             <div className="flex flex-wrap items-center gap-2">
               <p className="font-medium text-slate-900">{account.name}</p>
               {account.isOwnerAccount && (
-                <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800">Owner</span>
+                <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800">Admin</span>
               )}
               {account.isBlocked && (
                 <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-800">Blocked</span>
@@ -100,7 +100,7 @@ export function AccountsSection() {
                 }}
               />
             ) : account.isOwnerAccount ? (
-              <p className="text-xs text-slate-500">Owner accounts can only be changed in the database.</p>
+              <p className="text-xs text-slate-500">Admin accounts can only be changed in the database.</p>
             ) : (
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={buttonSecondary} onClick={() => setRenamingId(account.id)}>

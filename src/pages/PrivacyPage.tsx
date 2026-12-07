@@ -32,39 +32,39 @@ export function PrivacyPage() {
             its own data policies.
           </p>
           <p>
-            <strong>Feedback and the app owner.</strong> Feedback you send is read by the app owner. The owner
+            <strong>Feedback and the admin.</strong> Feedback you send is read by the admin. The admin
             can also see a summary for each other member: their display name, when they last finished a step,
             how many steps they finished and on how many days in the last 7, and their XP. The summary never
             includes goal, step or note text, and other members cannot see it.
           </p>
           <p>
-            <strong>Owner moderation.</strong> The app owner can see the text of wall notes that were reported or
-            hidden, together with the display name of the person who posted each one. The owner can hide a note,
-            show it again, or delete it. Hiding and showing again are reversible. The owner can also pause new
-            notes for everyone. Notes are never linked to an email address in the owner&apos;s view.
+            <strong>Admin moderation.</strong> The admin can see the text of wall notes that were reported or
+            hidden, together with the display name of the person who posted each one. The admin can hide a note,
+            show it again, or delete it. Hiding and showing again are reversible. The admin can also pause new
+            notes for everyone. Notes are never linked to an email address in the admin&apos;s view.
           </p>
           <p>
-            <strong>Owner account actions.</strong> The owner can rename an account&apos;s display name, block an
+            <strong>Admin account actions.</strong> The admin can rename an account&apos;s display name, block an
             account, unblock it, export it, or delete it. Blocking stops new sign-ins and hides that
             account&apos;s wall notes. A session that is already open can continue for up to about an hour
             before it stops working. Deleting an account from this page removes the same data as deleting it
             yourself, as described above. An export is a copy of that account&apos;s records, including its
-            email address, and is downloaded to the owner&apos;s computer. The owner&apos;s account list shows
+            email address, and is downloaded to the admin&apos;s computer. The admin&apos;s account list shows
             display names and counts only, never email addresses.
           </p>
           <p>
-            <strong>Owner audit log.</strong> Every owner action (for example, hiding a note, blocking an
+            <strong>Admin audit log.</strong> Every admin action (for example, hiding a note, blocking an
             account or changing a switch) is recorded with the time, the action, and the ID of the account or
             item it touched. The log never contains the text of notes, feedback, announcements or goals.
           </p>
           <p>
             <strong>AI usage records.</strong> For each step-ideas request we keep the time, the model name, the
             number of input and output tokens, and whether it succeeded. These are counts, not message content.
-            They are used to limit usage and estimate cost. The app owner can see the totals across all users.
+            They are used to limit usage and estimate cost. The admin can see the totals across all users.
           </p>
           <p>
             <strong>Feedback status and announcements.</strong> Feedback is marked new, reviewed or done by the
-            owner. An announcement is a short message shown to everyone signed in while it is live. Dismissing
+            admin. An announcement is a short message shown to everyone signed in while it is live. Dismissing
             one is remembered only in your browser and is not sent to us.
           </p>
           <p>

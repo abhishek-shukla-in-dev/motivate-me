@@ -43,7 +43,7 @@ export function OwnerPage() {
   if (friends === null) {
     return (
       <section className={cardClass}>
-        <p className="text-slate-700">This page is only for the app owner.</p>
+        <p className="text-slate-700">This page is only for the admin.</p>
       </section>
     )
   }

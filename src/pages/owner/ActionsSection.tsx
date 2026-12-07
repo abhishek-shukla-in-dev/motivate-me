@@ -37,7 +37,7 @@ export function ActionsSection() {
   )
 
   return (
-    <OwnerSection title="Recent owner actions">
+    <OwnerSection title="Recent admin actions">
       <p className="text-sm text-slate-600">The last 50 changes made from this page, newest first.</p>
 
       {data === undefined && <p className="text-sm text-slate-600">Loading...</p>}
