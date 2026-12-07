@@ -10,5 +10,14 @@ export default defineConfig({
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     // Tests always run in local mode, even when .env.local points at Supabase.
     env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
+    coverage: {
+      provider: 'v8',
+      // Files no test imports still count, as 0%.
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.*', 'src/test/**', 'src/main.tsx'],
+      reporter: ['text-summary', 'json-summary'],
+      // A floor, not a goal. Raise it as coverage rises; never lower it.
+      thresholds: { lines: 66, statements: 65, branches: 58, functions: 62 },
+    },
   },
 })

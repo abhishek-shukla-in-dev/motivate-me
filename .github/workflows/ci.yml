@@ -19,7 +19,17 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      - run: npm run test:coverage
+      - name: Coverage summary
+        if: always()
+        run: |
+          node -e "
+          const fs = require('fs');
+          if (!fs.existsSync('coverage/coverage-summary.json')) process.exit(0);
+          const t = JSON.parse(fs.readFileSync('coverage/coverage-summary.json', 'utf8')).total;
+          const row = (k) => '| ' + k + ' | ' + t[k].pct + '% | ' + t[k].covered + ' of ' + t[k].total + ' |';
+          console.log(['## Test coverage', '', '| Metric | Covered | Count |', '|---|---|---|', row('lines'), row('statements'), row('branches'), row('functions')].join('\n'));
+          " >> "$GITHUB_STEP_SUMMARY"
       - run: npm run seed:generate
       - name: Seed file is up to date
         run: git diff --exit-code supabase/seed.sql

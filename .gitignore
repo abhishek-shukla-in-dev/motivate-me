@@ -31,3 +31,4 @@ dist-ssr
 
 # Supabase CLI local state (project link, pooler host)
 supabase/.temp/
+coverage
