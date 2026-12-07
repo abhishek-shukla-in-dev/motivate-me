@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
 const FAKE_SUPABASE = 'http://127.0.0.1:54399'
@@ -24,6 +25,15 @@ test.describe('signed-out visitor', () => {
       await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible()
       await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0)
     }
+  })
+
+  test('has no accessibility violations on the sign-in screen, open or closed', async ({ page }) => {
+    await stubSupabase(page)
+    await page.goto('/')
+    const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
+    expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations.map((v) => v.id)).toEqual([])
+    await page.getByText('Admin sign-in with an email link').click()
+    expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations.map((v) => v.id)).toEqual([])
   })
 
   test('can read the privacy notice without signing in', async ({ page }) => {

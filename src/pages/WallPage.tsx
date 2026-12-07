@@ -140,14 +140,13 @@ export function WallPage() {
                       key={kind}
                       type="button"
                       aria-pressed={on}
-                      aria-label={`${REACTION_LABEL[kind]}, ${count}`}
                       onClick={() => handleReact(note.id, kind)}
                       className={`rounded-full px-3 py-1 text-xs ring-1 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
                         on ? 'bg-indigo-600 text-white ring-indigo-600' : 'bg-white text-slate-800 ring-slate-300 hover:bg-slate-50'
                       }`}
                     >
                       {REACTION_LABEL[kind]}
-                      {count > 0 && <span className="ml-1 font-medium">{count}</span>}
+                      {count > 0 && <span className="font-medium"> {count}</span>}
                     </button>
                   )
                 })}

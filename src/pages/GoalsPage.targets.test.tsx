@@ -116,7 +116,7 @@ describe('GoalsPage: target dates and finishing goals', () => {
       await repo.createGoal('Write')
       const view = await open(repo)
 
-      await view.click(button(view, 'Mark goal done: Write'))
+      await view.click(button(view, 'Mark done: Write'))
 
       expect(view.messages).toEqual(['Goal done. You earned Finisher!'])
       expect(view.undos.map((u) => u.label)).toEqual(['Undo'])
@@ -134,7 +134,7 @@ describe('GoalsPage: target dates and finishing goals', () => {
       await repo.createGoal('Write')
       const view = await open(repo)
 
-      await view.click(button(view, 'Mark goal done: Write'))
+      await view.click(button(view, 'Mark done: Write'))
 
       expect(view.text()).toContain('Write (finished Dec 9)')
     })
@@ -143,7 +143,7 @@ describe('GoalsPage: target dates and finishing goals', () => {
       const repo = newRepo()
       await repo.createGoal('Write')
       const view = await open(repo)
-      await view.click(button(view, 'Mark goal done: Write'))
+      await view.click(button(view, 'Mark done: Write'))
 
       await view.act(() => view.undos[0].run())
 
@@ -158,7 +158,7 @@ describe('GoalsPage: target dates and finishing goals', () => {
       await repo.createGoal('Write')
       const view = await open(repo)
 
-      await view.click(button(view, 'Mark goal done: Write'))
+      await view.click(button(view, 'Mark done: Write'))
 
       expect(view.messages).toEqual(['Goal done. Well finished.'])
     })
@@ -174,7 +174,7 @@ describe('GoalsPage: target dates and finishing goals', () => {
 
       expect(view.messages).toEqual(['Goal reopened.'])
       expect(view.text()).not.toContain('Completed goals')
-      expect(view.query('button[aria-label="Mark goal done: Write"]')).not.toBeNull()
+      expect(view.query('button[aria-label="Mark done: Write"]')).not.toBeNull()
     })
 
     it('lists goals that were only archived apart from finished ones', async () => {
@@ -197,7 +197,7 @@ describe('GoalsPage: target dates and finishing goals', () => {
       await repo.createGoal('Write')
       const view = await open(broken(repo, { completeGoal: () => Promise.reject(new Error('offline')) }))
 
-      await view.click(button(view, 'Mark goal done: Write'))
+      await view.click(button(view, 'Mark done: Write'))
 
       expect(view.messages).toEqual([GENERIC])
       expect(view.undos).toEqual([])

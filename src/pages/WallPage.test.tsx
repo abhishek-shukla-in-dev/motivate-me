@@ -157,7 +157,9 @@ describe('WallPage', () => {
 
   describe('reactions', () => {
     const reactionButton = (view: Mounted, label: string, index = 0) =>
-      view.container.querySelectorAll<HTMLButtonElement>(`li button[aria-label^="${label}"]`)[index]
+      [...view.container.querySelectorAll<HTMLButtonElement>('li [role="group"] button')].filter((b) =>
+        (b.textContent ?? '').startsWith(label),
+      )[index]
 
     it('offers Heart, Strong and Thanks on every note, none pressed, with no counts yet', async () => {
       const view = await open()
@@ -165,7 +167,7 @@ describe('WallPage', () => {
       expect(notes.length).toBeGreaterThan(0)
       for (const note of notes) {
         const buttons = [...note.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="Reactions"] button')]
-        expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Heart, 0', 'Strong, 0', 'Thanks, 0'])
+        expect(buttons.map((b) => b.textContent)).toEqual(['Heart', 'Strong', 'Thanks'])
         expect(buttons.every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true)
         expect(note.textContent).not.toMatch(/\d$/)
       }
@@ -175,14 +177,13 @@ describe('WallPage', () => {
       const view = await open()
 
       await view.click(reactionButton(view, 'Heart'))
-      expect(reactionButton(view, 'Heart').getAttribute('aria-label')).toBe('Heart, 1')
       expect(reactionButton(view, 'Heart').getAttribute('aria-pressed')).toBe('true')
-      expect(reactionButton(view, 'Heart').textContent).toBe('Heart1')
+      expect(reactionButton(view, 'Heart').textContent).toBe('Heart 1')
       expect(reactionButton(view, 'Strong').getAttribute('aria-pressed')).toBe('false')
       expect(view.messages).toEqual([])
 
       await view.click(reactionButton(view, 'Heart'))
-      expect(reactionButton(view, 'Heart').getAttribute('aria-label')).toBe('Heart, 0')
+      expect(reactionButton(view, 'Heart').textContent).toBe('Heart')
       expect(reactionButton(view, 'Heart').getAttribute('aria-pressed')).toBe('false')
     })
 
@@ -199,7 +200,7 @@ describe('WallPage', () => {
       const [note] = await repo.listCheerNotes()
       await repo.toggleReaction(note.id, 'strong')
       const view = await open(repo)
-      expect(reactionButton(view, 'Strong').getAttribute('aria-label')).toBe('Strong, 1')
+      expect(reactionButton(view, 'Strong').textContent).toBe('Strong 1')
       expect(reactionButton(view, 'Strong').getAttribute('aria-pressed')).toBe('true')
     })
 

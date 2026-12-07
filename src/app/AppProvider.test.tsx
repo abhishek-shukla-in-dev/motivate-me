@@ -234,15 +234,67 @@ describe('AppProvider', () => {
       expect(toast().textContent).toBe('')
     })
 
-    it('keeps a message with an action for 6 seconds', async () => {
+    it('keeps a message with an action for 10 seconds', async () => {
       await mountWithFakeTimers()
 
       await notify('Let go of one step.', { label: 'Undo', run: vi.fn() })
       await advance(3500)
       expect(toast().textContent).toContain('Let go of one step.')
-      await advance(2499)
+      await advance(6499)
       expect(toast().textContent).toContain('Undo')
       await advance(1)
+      expect(toast().textContent).toBe('')
+    })
+
+    it('comes before the page in the document, so Undo is early in the Tab order', async () => {
+      await mountWithFakeTimers()
+      const region = toast()
+      const probe = container!.querySelector('#probe')!
+      expect(region.compareDocumentPosition(probe) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('stays while the pointer is on it and restarts the clock when the pointer leaves', async () => {
+      await mountWithFakeTimers()
+      await notify('Let go of one step.', { label: 'Undo', run: vi.fn() })
+      const bubble = toast().firstElementChild!
+
+      await act(async () => {
+        bubble.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+      })
+      await advance(60_000)
+      expect(toast().textContent).toContain('Undo')
+
+      await act(async () => {
+        bubble.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }))
+      })
+      await advance(9999)
+      expect(toast().textContent).toContain('Undo')
+      await advance(1)
+      expect(toast().textContent).toBe('')
+    })
+
+    it('stays while the Undo button has keyboard focus and goes after focus leaves', async () => {
+      await mountWithFakeTimers()
+      await notify('Let go of one step.', { label: 'Undo', run: vi.fn() })
+      const button = toast().querySelector('button')!
+
+      await act(async () => button.focus())
+      await advance(60_000)
+      expect(toast().textContent).toContain('Undo')
+
+      await act(async () => button.blur())
+      await advance(10_000)
+      expect(toast().textContent).toBe('')
+    })
+
+    it('starts a newer message on a fresh clock even if the old one was being held', async () => {
+      await mountWithFakeTimers()
+      await notify('First.', { label: 'Undo', run: vi.fn() })
+      await act(async () => toast().querySelector('button')!.focus())
+      await advance(5)
+
+      await notify('Second.')
+      await advance(3500)
       expect(toast().textContent).toBe('')
     })
 

@@ -48,7 +48,7 @@ test.describe('goals and steps', () => {
     await skipGuide(page)
     await createGoal(page, 'Paint the fence')
 
-    await page.getByRole('button', { name: 'Mark goal done: Paint the fence' }).click()
+    await page.getByRole('button', { name: 'Mark done: Paint the fence' }).click()
     await expect(page.getByRole('status').getByText(/Goal done\. You earned Finisher!/)).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Paint the fence' })).toHaveCount(0)
 
@@ -62,7 +62,7 @@ test.describe('goals and steps', () => {
     await skipGuide(page)
     await createGoal(page, 'Call Grandma')
 
-    await page.getByRole('button', { name: 'Mark goal done: Call Grandma' }).click()
+    await page.getByRole('button', { name: 'Mark done: Call Grandma' }).click()
     await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
     await expect(page.getByRole('heading', { name: 'Call Grandma' })).toBeVisible()
   })

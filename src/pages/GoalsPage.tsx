@@ -217,7 +217,7 @@ export function GoalsPage() {
                       type="button"
                       onClick={() => handleFinish(goal)}
                       className={buttonSecondary}
-                      aria-label={`Mark goal done: ${goal.title}`}
+                      aria-label={`Mark done: ${goal.title}`}
                     >
                       Mark done
                     </button>

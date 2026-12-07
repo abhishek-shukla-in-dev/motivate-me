@@ -11,8 +11,8 @@ import { dayKeyFor, detectTimezone } from '../lib/time'
 import { AppContext, type AppContextValue, type NotifyAction } from './appContext'
 
 const TOAST_MS = 3500
-/** Long enough to read and tap Undo. */
-const ACTION_TOAST_MS = 6000
+/** Long enough to find Undo with the keyboard, read it and press it. */
+const ACTION_TOAST_MS = 10_000
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const { mode, userId } = useAuth()
@@ -29,8 +29,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(() => new Date())
   const [toast, setToast] = useState<{ id: number; message: string; action?: NotifyAction } | null>(null)
 
+  // While the pointer or keyboard focus is on the message, it stays. It starts its clock again on leaving.
+  const [toastHeld, setToastHeld] = useState(false)
+
   const notify = useCallback((message: string, action?: NotifyAction) => {
     setToast({ id: Date.now(), message, action })
+    setToastHeld(false)
   }, [])
 
   // Keep "today" fresh once a minute.
@@ -40,10 +44,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!toast) return
+    if (!toast || toastHeld) return
     const timer = window.setTimeout(() => setToast(null), toast.action ? ACTION_TOAST_MS : TOAST_MS)
     return () => window.clearTimeout(timer)
-  }, [toast])
+  }, [toast, toastHeld])
 
   // Load the profile and capture the device timezone.
   useEffect(() => {
@@ -101,11 +105,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <AppContext.Provider value={value}>
       <ReminderWatcher timezone={timezone} notify={notify} />
-      {children}
+      {/*
+        The message comes before the page in reading and Tab order, so a keyboard user
+        reaches Undo in one or two presses instead of tabbing through the whole page.
+        It is fixed to the bottom of the screen, so it still looks the same.
+      */}
       <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
         {toast && (
           <div
             key={toast.id}
+            onMouseEnter={() => setToastHeld(true)}
+            onMouseLeave={() => setToastHeld(false)}
+            onFocus={() => setToastHeld(true)}
+            onBlur={() => setToastHeld(false)}
             className="pointer-events-auto flex items-center gap-3 rounded-xl bg-slate-900 px-4 py-2 text-sm text-white shadow-lg"
           >
             <p>{toast.message}</p>
@@ -115,9 +127,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 onClick={() => {
                   const { run } = toast.action!
                   setToast(null)
+                  setToastHeld(false)
                   void run()
                 }}
-                className="font-semibold text-indigo-200 underline underline-offset-2 hover:text-white"
+                className="font-semibold text-indigo-200 underline underline-offset-2 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 {toast.action.label}
               </button>
@@ -125,6 +138,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           </div>
         )}
       </div>
+      {children}
     </AppContext.Provider>
   )
 }

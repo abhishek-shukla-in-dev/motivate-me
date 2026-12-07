@@ -11,11 +11,11 @@ test('a person posts a note, reacts to it and reports it', async ({ page }) => {
   await expect(page.getByText('You are doing better than you think.')).toBeVisible()
 
   const mine = page.getByRole('listitem').filter({ hasText: 'You are doing better than you think.' })
-  const heart = mine.getByRole('button', { name: /^Heart, / })
+  const heart = mine.getByRole('button', { name: /^Heart/ })
   await expect(heart).toHaveAttribute('aria-pressed', 'false')
   await heart.click()
   await expect(heart).toHaveAttribute('aria-pressed', 'true')
-  await expect(heart).toHaveAccessibleName('Heart, 1')
+  await expect(heart).toHaveAccessibleName('Heart 1')
 
   await heart.click()
   await expect(heart).toHaveAttribute('aria-pressed', 'false')
