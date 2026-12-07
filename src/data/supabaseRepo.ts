@@ -11,6 +11,7 @@ import type {
   EventProps,
   Goal,
   Profile,
+  RepeatingStep,
   TinyStep,
   Boost,
 } from './types'
@@ -128,8 +129,23 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
       return mapGoal(row)
     },
 
+    async listArchivedGoals() {
+      const rows = await run<Row[]>(
+        from('goals').select('*').eq('user_id', userId).eq('archived', true).order('created_at'),
+      )
+      return rows.map(mapGoal)
+    },
+
+    async renameGoal(id, title) {
+      await run(from('goals').update({ title }).eq('id', id).eq('user_id', userId))
+    },
+
     async archiveGoal(id) {
       await run(from('goals').update({ archived: true }).eq('id', id).eq('user_id', userId))
+    },
+
+    async restoreGoal(id) {
+      await run(from('goals').update({ archived: false }).eq('id', id).eq('user_id', userId))
     },
 
     async listSteps() {
@@ -154,6 +170,67 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
           .eq('id', id)
           .eq('user_id', userId)
           .is('completed_at', null),
+      )
+    },
+
+    async updateStepText(id, text) {
+      await run(
+        from('tiny_steps')
+          .update({ text })
+          .eq('id', id)
+          .eq('user_id', userId)
+          .is('completed_at', null),
+      )
+    },
+
+    async moveStep(id, day) {
+      await run(
+        from('tiny_steps')
+          .update({ scheduled_for: day })
+          .eq('id', id)
+          .eq('user_id', userId)
+          .is('completed_at', null),
+      )
+    },
+
+    async deleteStep(id) {
+      await run(
+        from('tiny_steps').delete().eq('id', id).eq('user_id', userId).is('completed_at', null),
+      )
+    },
+
+    async listRepeatingSteps() {
+      const rows = await run<Row[]>(
+        from('repeating_steps').select('*').eq('user_id', userId).order('created_at'),
+      )
+      return rows.map(mapRepeatingStep)
+    },
+
+    async createRepeatingStep(goalId, text) {
+      const row = await run<Row>(
+        from('repeating_steps')
+          .insert({ user_id: userId, goal_id: goalId, text })
+          .select()
+          .single(),
+      )
+      return mapRepeatingStep(row)
+    },
+
+    async deleteRepeatingStep(id) {
+      await run(from('repeating_steps').delete().eq('id', id).eq('user_id', userId))
+    },
+
+    async addRepeatedStep(template, day) {
+      // The unique (repeating_id, scheduled_for) index makes this safe to call
+      // from two open tabs at once.
+      await runIgnoringUnique(
+        from('tiny_steps').insert({
+          user_id: userId,
+          goal_id: template.goalId,
+          text: template.text,
+          scheduled_for: day,
+          repeating_id: template.id,
+        }),
       )
     },
 
@@ -297,6 +374,16 @@ function mapStep(row: Row): TinyStep {
     text: String(row.text),
     scheduledFor: String(row.scheduled_for),
     completedAt: row.completed_at ? String(row.completed_at) : null,
+    repeatingId: row.repeating_id ? String(row.repeating_id) : null,
+  }
+}
+
+function mapRepeatingStep(row: Row): RepeatingStep {
+  return {
+    id: String(row.id),
+    goalId: String(row.goal_id),
+    text: String(row.text),
+    createdAt: String(row.created_at),
   }
 }
 

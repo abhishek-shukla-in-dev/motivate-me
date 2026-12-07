@@ -7,7 +7,8 @@ interface AddStepFormProps {
   goals: Goal[]
   /** When set, the step is added to this goal and no goal picker is shown. */
   fixedGoalId?: string
-  onAdd: (goalId: string, text: string) => Promise<void>
+  /** Resolves true when the step was added, false when it failed (the parent shows the error). */
+  onAdd: (goalId: string, text: string, repeat: boolean) => Promise<boolean>
 }
 
 export function AddStepForm({ goals, fixedGoalId, onAdd }: AddStepFormProps) {
@@ -16,6 +17,7 @@ export function AddStepForm({ goals, fixedGoalId, onAdd }: AddStepFormProps) {
   const [pickedGoalId, setPickedGoalId] = useState('')
   const goalId = fixedGoalId ?? (goals.some((g) => g.id === pickedGoalId) ? pickedGoalId : (goals[0]?.id ?? ''))
   const [text, setText] = useState('')
+  const [repeat, setRepeat] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
   async function handleSubmit(event: FormEvent) {
@@ -23,8 +25,11 @@ export function AddStepForm({ goals, fixedGoalId, onAdd }: AddStepFormProps) {
     if (!goalId) return
     setSubmitting(true)
     try {
-      await onAdd(goalId, text)
-      setText('')
+      // Keep what the user typed if adding failed, so they can retry.
+      if (await onAdd(goalId, text, repeat)) {
+        setText('')
+        setRepeat(false)
+      }
     } finally {
       setSubmitting(false)
     }
@@ -75,6 +80,16 @@ export function AddStepForm({ goals, fixedGoalId, onAdd }: AddStepFormProps) {
           Add for today
         </button>
       </div>
+
+      <label className="flex items-center gap-2 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          checked={repeat}
+          onChange={(e) => setRepeat(e.target.checked)}
+          className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-600"
+        />
+        Repeat every day
+      </label>
 
       <div className="flex flex-wrap gap-2" aria-label="Step ideas">
         {STEP_TEMPLATES.slice(0, 5).map((template) => (

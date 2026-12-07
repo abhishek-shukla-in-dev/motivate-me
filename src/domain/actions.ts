@@ -34,13 +34,97 @@ export async function syncChallenges(repo: Repo, today: DayKey): Promise<void> {
   }
 }
 
-export async function addTinyStep(repo: Repo, goalId: string, text: string, today: DayKey) {
+const MAX_GOAL_LENGTH = 120
+
+function cleanStepText(text: string): string {
   const clean = text.trim().replace(/\s+/g, ' ')
   if (clean.length === 0) throw new UserError('Write what the tiny step is first.')
   if (clean.length > MAX_STEP_LENGTH) {
     throw new UserError(`Keep steps under ${MAX_STEP_LENGTH} characters.`)
   }
-  return repo.addStep(goalId, clean, today)
+  return clean
+}
+
+export async function addTinyStep(repo: Repo, goalId: string, text: string, today: DayKey) {
+  return repo.addStep(goalId, cleanStepText(text), today)
+}
+
+/** Adds a step for today that also reappears every day until the user stops it. */
+export async function addRepeatingStep(repo: Repo, goalId: string, text: string, today: DayKey) {
+  const template = await repo.createRepeatingStep(goalId, cleanStepText(text))
+  await repo.addRepeatedStep(template, today)
+}
+
+/**
+ * Makes sure every repeating step has its copy for today. Safe to call as often
+ * as you like. Days the app was not opened are not backfilled, so a missed day
+ * never leaves a pile of overdue steps. Repeats on archived goals pause until
+ * the goal is restored.
+ */
+export async function syncRepeatingSteps(repo: Repo, today: DayKey): Promise<void> {
+  const templates = await repo.listRepeatingSteps()
+  if (templates.length === 0) return
+  const [goals, steps] = await Promise.all([repo.listGoals(), repo.listSteps()])
+  const activeGoalIds = new Set(goals.map((g) => g.id))
+  const haveToday = new Set(
+    steps.filter((s) => s.scheduledFor === today && s.repeatingId).map((s) => s.repeatingId),
+  )
+  for (const template of templates) {
+    if (!activeGoalIds.has(template.goalId) || haveToday.has(template.id)) continue
+    await repo.addRepeatedStep(template, today)
+  }
+}
+
+async function findUnfinishedStep(repo: Repo, stepId: string, action: string) {
+  const step = (await repo.listSteps()).find((s) => s.id === stepId)
+  if (!step) throw new UserError('That step no longer exists.')
+  if (step.completedAt) {
+    throw new UserError(`Finished steps are part of your history, so they can't be ${action}.`)
+  }
+  return step
+}
+
+export async function editTinyStep(repo: Repo, stepId: string, text: string): Promise<void> {
+  const clean = cleanStepText(text)
+  const step = await findUnfinishedStep(repo, stepId, 'changed')
+  if (step.repeatingId) {
+    throw new UserError('This step repeats every day. Stop repeating it from Goals to change it.')
+  }
+  await repo.updateStepText(stepId, clean)
+}
+
+export async function removeTinyStep(repo: Repo, stepId: string): Promise<void> {
+  const step = await findUnfinishedStep(repo, stepId, 'removed')
+  if (step.repeatingId) {
+    throw new UserError('This step repeats every day. Stop repeating it from Goals to remove it.')
+  }
+  await repo.deleteStep(stepId)
+}
+
+export async function moveStepToToday(repo: Repo, stepId: string, today: DayKey): Promise<void> {
+  const step = await findUnfinishedStep(repo, stepId, 'moved')
+  if (step.scheduledFor === today) return
+  await repo.moveStep(stepId, today)
+}
+
+/** Moves several unfinished steps to today. Steps that were finished or removed meanwhile are skipped. */
+export async function moveStepsToToday(repo: Repo, stepIds: string[], today: DayKey): Promise<void> {
+  for (const id of stepIds) {
+    try {
+      await moveStepToToday(repo, id, today)
+    } catch (error) {
+      if (!(error instanceof UserError)) throw error
+    }
+  }
+}
+
+export async function renameGoalTitle(repo: Repo, goalId: string, title: string): Promise<void> {
+  const clean = title.trim().replace(/\s+/g, ' ')
+  if (clean.length === 0) throw new UserError('Give the goal a name first.')
+  if (clean.length > MAX_GOAL_LENGTH) {
+    throw new UserError(`Keep goal names under ${MAX_GOAL_LENGTH} characters.`)
+  }
+  await repo.renameGoal(goalId, clean)
 }
 
 export async function completeTinyStep(repo: Repo, stepId: string, today: DayKey) {

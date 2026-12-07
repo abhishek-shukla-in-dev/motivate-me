@@ -11,6 +11,7 @@ import type {
   EventProps,
   Goal,
   Profile,
+  RepeatingStep,
   TinyStep,
 } from './types'
 
@@ -32,12 +33,29 @@ export interface Repo {
   getBoostOffset(day: DayKey): Promise<number>
   bumpBoostOffset(day: DayKey): Promise<number>
 
+  /** Active goals only. */
   listGoals(): Promise<Goal[]>
+  listArchivedGoals(): Promise<Goal[]>
   createGoal(title: string): Promise<Goal>
+  renameGoal(id: string, title: string): Promise<void>
   archiveGoal(id: string): Promise<void>
+  restoreGoal(id: string): Promise<void>
   listSteps(): Promise<TinyStep[]>
   addStep(goalId: string, text: string, day: DayKey): Promise<TinyStep>
   completeStep(id: string): Promise<void>
+  /** Changes the text of an unfinished step. Finished steps are left alone. */
+  updateStepText(id: string, text: string): Promise<void>
+  /** Reschedules an unfinished step. Finished steps are left alone. */
+  moveStep(id: string, day: DayKey): Promise<void>
+  /** Deletes an unfinished step. Finished steps are history and are kept. */
+  deleteStep(id: string): Promise<void>
+
+  listRepeatingSteps(): Promise<RepeatingStep[]>
+  createRepeatingStep(goalId: string, text: string): Promise<RepeatingStep>
+  /** Stops repeating. Existing copies stay as ordinary steps. */
+  deleteRepeatingStep(id: string): Promise<void>
+  /** Creates the repeating step's copy for `day`. Does nothing if it already exists. */
+  addRepeatedStep(template: RepeatingStep, day: DayKey): Promise<void>
 
   listChallenges(): Promise<Challenge[]>
   listEnrollments(): Promise<Enrollment[]>

@@ -30,6 +30,16 @@ export interface TinyStep {
   text: string
   scheduledFor: DayKey
   completedAt: string | null
+  /** Set when this step is a day's copy of a "repeat every day" step. */
+  repeatingId?: string | null
+}
+
+/** A step that reappears every day until the user stops repeating it. */
+export interface RepeatingStep {
+  id: string
+  goalId: string
+  text: string
+  createdAt: string
 }
 
 export interface Challenge {

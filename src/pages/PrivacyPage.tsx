@@ -13,8 +13,20 @@ export function PrivacyPage() {
         <section className={`${cardClass} space-y-4 text-sm leading-relaxed`}>
           <h1 className="text-2xl font-semibold text-slate-900">Privacy and data</h1>
           <p>
-            Motivate Me stores only what it needs to work: your display name, timezone, goals, tiny steps,
-            challenge check-ins, favorites, badges, XP, and any notes you post to the wall.
+            Motivate Me stores only what it needs to work: your display name, timezone, goals, tiny steps
+            (including steps you set to repeat every day), challenge check-ins, favorites, badges, XP, and any
+            notes you post to the wall.
+          </p>
+          <p>
+            <strong>Signing in.</strong> If you continue with Google, Google shares your email address, name
+            and profile picture with our sign-in provider (Supabase) so it can create your account. If you use
+            an email link instead, only your email address is stored. The email address identifies your
+            account and is never shown to other people. Motivate Me does not show your Google name or
+            picture anywhere, and it does not ask Google for anything beyond this basic profile.
+          </p>
+          <p>
+            Your data is stored by Supabase (database and sign-in) and the app is served by Vercel. Motivate
+            Me does not use your data for advertising and does not sell it.
           </p>
           <p>
             Wall notes are anonymous to other people. They are not linked to your name on the wall, but the
@@ -26,7 +38,8 @@ export function PrivacyPage() {
           </p>
           <p>
             You can delete your account and all of your data from your Profile page at any time. Deletion
-            removes your records. Notes you posted are removed with your account.
+            removes your account, including the email, name and picture from sign-in, and all of your
+            records. Notes you posted are removed with your account.
           </p>
           <p>
             In local mode (no sign-in configured), all data stays in this browser&apos;s local storage and is

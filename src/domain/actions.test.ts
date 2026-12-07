@@ -4,15 +4,22 @@ import type { Repo } from '../data/repo'
 import { MAX_NOTES_PER_DAY } from './moderation'
 import { XP } from './progress'
 import {
+  addRepeatingStep,
   addTinyStep,
   checkInToChallenge,
   completeTinyStep,
+  editTinyStep,
   enrollInChallenge,
+  moveStepToToday,
+  moveStepsToToday,
   postCheerNote,
+  removeTinyStep,
+  renameGoalTitle,
   reportCheerNote,
   requestNewBoost,
   skipOnboarding,
   startFirstWin,
+  syncRepeatingSteps,
   toggleFavoriteBoost,
   UserError,
 } from './actions'
@@ -202,6 +209,225 @@ describe('guided first run', () => {
     await expect(startFirstWin(repo, { title: 'Goal', firstStep: '  ' }, TODAY)).rejects.toBeInstanceOf(
       UserError,
     )
+  })
+})
+
+describe('managing steps and goals', () => {
+  beforeEach(() => {
+    localStorage.removeItem(LOCAL_STORAGE_KEY)
+  })
+
+  it('edits the text of an unfinished step and tidies whitespace', async () => {
+    const repo = freshRepo()
+    const step = await newGoalStep(repo)
+    await editTinyStep(repo, step.id, '  Open   the   outline ')
+    expect((await repo.listSteps())[0].text).toBe('Open the outline')
+  })
+
+  it('rejects empty or overlong edits and leaves the step unchanged', async () => {
+    const repo = freshRepo()
+    const step = await newGoalStep(repo)
+    await expect(editTinyStep(repo, step.id, '   ')).rejects.toBeInstanceOf(UserError)
+    await expect(editTinyStep(repo, step.id, 'x'.repeat(121))).rejects.toBeInstanceOf(UserError)
+    expect((await repo.listSteps())[0].text).toBe('Open the document')
+  })
+
+  it('removes an unfinished step', async () => {
+    const repo = freshRepo()
+    const step = await newGoalStep(repo)
+    await removeTinyStep(repo, step.id)
+    expect(await repo.listSteps()).toHaveLength(0)
+  })
+
+  it('never edits, removes or moves a finished step', async () => {
+    const repo = freshRepo()
+    const step = await newGoalStep(repo)
+    await completeTinyStep(repo, step.id, TODAY)
+
+    await expect(editTinyStep(repo, step.id, 'Changed')).rejects.toBeInstanceOf(UserError)
+    await expect(removeTinyStep(repo, step.id)).rejects.toBeInstanceOf(UserError)
+    await expect(moveStepToToday(repo, step.id, nextDay(TODAY))).rejects.toBeInstanceOf(UserError)
+
+    const [kept] = await repo.listSteps()
+    expect(kept.text).toBe('Open the document')
+    expect(kept.scheduledFor).toBe(TODAY)
+    expect(kept.completedAt).not.toBeNull()
+  })
+
+  it('the repo itself also refuses to touch a finished step', async () => {
+    const repo = freshRepo()
+    const step = await newGoalStep(repo)
+    await completeTinyStep(repo, step.id, TODAY)
+    await repo.deleteStep(step.id)
+    await repo.updateStepText(step.id, 'Changed')
+    await repo.moveStep(step.id, nextDay(TODAY))
+    const [kept] = await repo.listSteps()
+    expect(kept.text).toBe('Open the document')
+    expect(kept.scheduledFor).toBe(TODAY)
+  })
+
+  it('moving yesterday\'s step to today makes it completable today', async () => {
+    const repo = freshRepo()
+    const step = await newGoalStep(repo, '2026-12-05')
+    await moveStepToToday(repo, step.id, TODAY)
+    expect((await repo.listSteps())[0].scheduledFor).toBe(TODAY)
+    await expect(completeTinyStep(repo, step.id, TODAY)).resolves.toEqual(['first_step'])
+  })
+
+  it('moves several steps and skips ones that are gone or finished', async () => {
+    const repo = freshRepo()
+    const goal = await repo.createGoal('Goal')
+    const a = await repo.addStep(goal.id, 'A', '2026-12-04')
+    const b = await repo.addStep(goal.id, 'B', '2026-12-05')
+    const done = await repo.addStep(goal.id, 'Done', '2026-12-05')
+    await completeTinyStep(repo, done.id, '2026-12-05')
+
+    await moveStepsToToday(repo, [a.id, 'missing', done.id, b.id], TODAY)
+
+    const byText = new Map((await repo.listSteps()).map((s) => [s.text, s.scheduledFor]))
+    expect(byText.get('A')).toBe(TODAY)
+    expect(byText.get('B')).toBe(TODAY)
+    expect(byText.get('Done')).toBe('2026-12-05')
+  })
+
+  it('renames a goal, trimming it, and refuses empty names', async () => {
+    const repo = freshRepo()
+    const goal = await repo.createGoal('Old name')
+    await renameGoalTitle(repo, goal.id, '  New   name ')
+    expect((await repo.listGoals())[0].title).toBe('New name')
+    await expect(renameGoalTitle(repo, goal.id, '  ')).rejects.toBeInstanceOf(UserError)
+    await expect(renameGoalTitle(repo, goal.id, 'x'.repeat(121))).rejects.toBeInstanceOf(UserError)
+    expect((await repo.listGoals())[0].title).toBe('New name')
+  })
+
+  it('archived goals can be listed and restored with their steps intact', async () => {
+    const repo = freshRepo()
+    const goal = await repo.createGoal('Goal')
+    await repo.addStep(goal.id, 'Step', TODAY)
+    await repo.archiveGoal(goal.id)
+    expect(await repo.listGoals()).toHaveLength(0)
+    expect((await repo.listArchivedGoals()).map((g) => g.id)).toEqual([goal.id])
+
+    await repo.restoreGoal(goal.id)
+    expect(await repo.listArchivedGoals()).toHaveLength(0)
+    expect((await repo.listGoals()).map((g) => g.id)).toEqual([goal.id])
+    expect(await repo.listSteps()).toHaveLength(1)
+  })
+})
+
+describe('repeating steps', () => {
+  beforeEach(() => {
+    localStorage.removeItem(LOCAL_STORAGE_KEY)
+  })
+
+  it('adding a repeating step creates a template and today\'s copy', async () => {
+    const repo = freshRepo()
+    const goal = await repo.createGoal('Health')
+    await addRepeatingStep(repo, goal.id, ' Drink water ', TODAY)
+
+    const templates = await repo.listRepeatingSteps()
+    expect(templates.map((t) => t.text)).toEqual(['Drink water'])
+    const steps = await repo.listSteps()
+    expect(steps).toHaveLength(1)
+    expect(steps[0]).toMatchObject({ scheduledFor: TODAY, repeatingId: templates[0].id })
+  })
+
+  it('creates the next day\'s copy once, however often it syncs', async () => {
+    const repo = freshRepo()
+    const goal = await repo.createGoal('Health')
+    await addRepeatingStep(repo, goal.id, 'Drink water', TODAY)
+
+    const tomorrow = nextDay(TODAY)
+    await syncRepeatingSteps(repo, tomorrow)
+    await syncRepeatingSteps(repo, tomorrow)
+    await syncRepeatingSteps(repo, TODAY)
+
+    const days = (await repo.listSteps()).map((s) => s.scheduledFor).sort()
+    expect(days).toEqual([TODAY, tomorrow])
+  })
+
+  it('does not backfill days the app was not opened', async () => {
+    const repo = freshRepo()
+    const goal = await repo.createGoal('Health')
+    await addRepeatingStep(repo, goal.id, 'Drink water', TODAY)
+    await syncRepeatingSteps(repo, '2026-12-11')
+    const days = (await repo.listSteps()).map((s) => s.scheduledFor).sort()
+    expect(days).toEqual([TODAY, '2026-12-11'])
+  })
+
+  it('pauses repeats on an archived goal and resumes after restore', async () => {
+    const repo = freshRepo()
+    const goal = await repo.createGoal('Health')
+    await addRepeatingStep(repo, goal.id, 'Drink water', TODAY)
+    await repo.archiveGoal(goal.id)
+
+    const tomorrow = nextDay(TODAY)
+    await syncRepeatingSteps(repo, tomorrow)
+    expect(await repo.listSteps()).toHaveLength(1)
+
+    await repo.restoreGoal(goal.id)
+    await syncRepeatingSteps(repo, tomorrow)
+    expect(await repo.listSteps()).toHaveLength(2)
+  })
+
+  it('stopping a repeat keeps existing copies as plain steps and creates no more', async () => {
+    const repo = freshRepo()
+    const goal = await repo.createGoal('Health')
+    await addRepeatingStep(repo, goal.id, 'Drink water', TODAY)
+    const [template] = await repo.listRepeatingSteps()
+
+    await repo.deleteRepeatingStep(template.id)
+    await syncRepeatingSteps(repo, nextDay(TODAY))
+
+    const steps = await repo.listSteps()
+    expect(steps).toHaveLength(1)
+    expect(steps[0].repeatingId ?? null).toBeNull()
+    // Now an ordinary step, so it can be removed.
+    await removeTinyStep(repo, steps[0].id)
+    expect(await repo.listSteps()).toHaveLength(0)
+  })
+
+  it('a day\'s copy of a repeating step cannot be edited or removed directly', async () => {
+    const repo = freshRepo()
+    const goal = await repo.createGoal('Health')
+    await addRepeatingStep(repo, goal.id, 'Drink water', TODAY)
+    const [step] = await repo.listSteps()
+    await expect(editTinyStep(repo, step.id, 'Other')).rejects.toBeInstanceOf(UserError)
+    await expect(removeTinyStep(repo, step.id)).rejects.toBeInstanceOf(UserError)
+  })
+
+  it('a finished copy still counts for the streak and stays after the repeat stops', async () => {
+    const repo = freshRepo()
+    const goal = await repo.createGoal('Health')
+    await addRepeatingStep(repo, goal.id, 'Drink water', TODAY)
+    const [step] = await repo.listSteps()
+    await completeTinyStep(repo, step.id, TODAY)
+
+    const [template] = await repo.listRepeatingSteps()
+    await repo.deleteRepeatingStep(template.id)
+    const steps = await repo.listSteps()
+    expect(steps).toHaveLength(1)
+    expect(steps[0].completedAt).not.toBeNull()
+  })
+
+  it('refuses an empty repeating step without creating a template', async () => {
+    const repo = freshRepo()
+    const goal = await repo.createGoal('Health')
+    await expect(addRepeatingStep(repo, goal.id, '  ', TODAY)).rejects.toBeInstanceOf(UserError)
+    expect(await repo.listRepeatingSteps()).toHaveLength(0)
+  })
+
+  it('loads a saved state from before repeating steps existed', async () => {
+    const repo = freshRepo()
+    const goal = await repo.createGoal('Old goal')
+    await repo.addStep(goal.id, 'Old step', TODAY)
+    const saved = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) ?? '{}')
+    delete saved.repeating
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(saved))
+
+    expect(await freshRepo().listRepeatingSteps()).toEqual([])
+    await addRepeatingStep(freshRepo(), goal.id, 'New habit', TODAY)
+    expect(await freshRepo().listRepeatingSteps()).toHaveLength(1)
   })
 })
 

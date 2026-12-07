@@ -25,7 +25,7 @@ describe('AddStepForm', () => {
     container.remove()
   })
 
-  async function render(goals: Goal[], onAdd: (goalId: string, text: string) => Promise<void>) {
+  async function render(goals: Goal[], onAdd: (goalId: string, text: string, repeat: boolean) => Promise<boolean>) {
     await act(async () => {
       root.render(<AddStepForm goals={goals} onAdd={onAdd} />)
     })
@@ -48,7 +48,7 @@ describe('AddStepForm', () => {
   }
 
   it('adds to the first goal even when goals load after the form first renders', async () => {
-    const onAdd = vi.fn().mockResolvedValue(undefined)
+    const onAdd = vi.fn().mockResolvedValue(true)
 
     // The Today page mounts this form before its goals have loaded.
     await render([], onAdd)
@@ -57,11 +57,11 @@ describe('AddStepForm', () => {
     await typeStep('Read one page')
     await submit()
 
-    expect(onAdd).toHaveBeenCalledWith('g1', 'Read one page')
+    expect(onAdd).toHaveBeenCalledWith('g1', 'Read one page', false)
   })
 
   it('adds to the goal the user picks from the list', async () => {
-    const onAdd = vi.fn().mockResolvedValue(undefined)
+    const onAdd = vi.fn().mockResolvedValue(true)
     await render([goal('g1', 'Read more'), goal('g2', 'Write more')], onAdd)
 
     const select = container.querySelector<HTMLSelectElement>('#step-goal')!
@@ -74,11 +74,11 @@ describe('AddStepForm', () => {
     await typeStep('Write one sentence')
     await submit()
 
-    expect(onAdd).toHaveBeenCalledWith('g2', 'Write one sentence')
+    expect(onAdd).toHaveBeenCalledWith('g2', 'Write one sentence', false)
   })
 
   it('falls back to the first goal when the picked goal disappears', async () => {
-    const onAdd = vi.fn().mockResolvedValue(undefined)
+    const onAdd = vi.fn().mockResolvedValue(true)
     await render([goal('g1', 'Read more'), goal('g2', 'Write more')], onAdd)
 
     const select = container.querySelector<HTMLSelectElement>('#step-goal')!
@@ -93,14 +93,50 @@ describe('AddStepForm', () => {
     await typeStep('Read one page')
     await submit()
 
-    expect(onAdd).toHaveBeenCalledWith('g1', 'Read one page')
+    expect(onAdd).toHaveBeenCalledWith('g1', 'Read one page', false)
   })
 
   it('clears the text after adding', async () => {
-    const onAdd = vi.fn().mockResolvedValue(undefined)
+    const onAdd = vi.fn().mockResolvedValue(true)
     await render([goal('g1', 'Read more')], onAdd)
     await typeStep('Read one page')
     await submit()
     expect(container.querySelector<HTMLInputElement>('#step-text')!.value).toBe('')
+  })
+
+  it('keeps the typed text when adding fails, so the user can retry', async () => {
+    const onAdd = vi.fn().mockResolvedValue(false)
+    await render([goal('g1', 'Read more')], onAdd)
+    await typeStep('Read one page')
+    await submit()
+    expect(container.querySelector<HTMLInputElement>('#step-text')!.value).toBe('Read one page')
+    // The button is usable again for a retry.
+    const button = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Add for today')!
+    expect(button.disabled).toBe(false)
+  })
+
+  it('passes the repeat choice along and resets it after a successful add', async () => {
+    const onAdd = vi.fn().mockResolvedValue(true)
+    await render([goal('g1', 'Read more')], onAdd)
+    const checkbox = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    await act(async () => {
+      checkbox.click()
+    })
+    await typeStep('Drink water')
+    await submit()
+    expect(onAdd).toHaveBeenCalledWith('g1', 'Drink water', true)
+    expect(checkbox.checked).toBe(false)
+  })
+
+  it('keeps the repeat choice when adding fails', async () => {
+    const onAdd = vi.fn().mockResolvedValue(false)
+    await render([goal('g1', 'Read more')], onAdd)
+    const checkbox = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    await act(async () => {
+      checkbox.click()
+    })
+    await typeStep('Drink water')
+    await submit()
+    expect(checkbox.checked).toBe(true)
   })
 })

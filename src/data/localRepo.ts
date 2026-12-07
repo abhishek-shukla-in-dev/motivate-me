@@ -10,6 +10,7 @@ import type {
   EventProps,
   Goal,
   Profile,
+  RepeatingStep,
   TinyStep,
 } from './types'
 import { REPORT_HIDE_THRESHOLD } from '../domain/moderation'
@@ -33,6 +34,8 @@ interface LocalState {
   boostOffsets: Record<DayKey, number>
   goals: Goal[]
   steps: TinyStep[]
+  /** Added after the first release, so older saved states do not have it. */
+  repeating?: RepeatingStep[]
   enrollments: Enrollment[]
   checkins: Checkin[]
   badges: Badge[]
@@ -69,6 +72,7 @@ function initialState(userId: string, timezone: string): LocalState {
     boostOffsets: {},
     goals: [],
     steps: [],
+    repeating: [],
     enrollments: [],
     checkins: [],
     badges: [],
@@ -181,10 +185,28 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
       })
     },
 
+    async listArchivedGoals() {
+      return load().goals.filter((g) => g.archived)
+    },
+
+    async renameGoal(id, title) {
+      update((state) => {
+        const goal = state.goals.find((g) => g.id === id)
+        if (goal) goal.title = title
+      })
+    },
+
     async archiveGoal(id) {
       update((state) => {
         const goal = state.goals.find((g) => g.id === id)
         if (goal) goal.archived = true
+      })
+    },
+
+    async restoreGoal(id) {
+      update((state) => {
+        const goal = state.goals.find((g) => g.id === id)
+        if (goal) goal.archived = false
       })
     },
 
@@ -210,6 +232,64 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
       update((state) => {
         const step = state.steps.find((s) => s.id === id)
         if (step && step.completedAt === null) step.completedAt = nowIso()
+      })
+    },
+
+    async updateStepText(id, text) {
+      update((state) => {
+        const step = state.steps.find((s) => s.id === id)
+        if (step && step.completedAt === null) step.text = text
+      })
+    },
+
+    async moveStep(id, day) {
+      update((state) => {
+        const step = state.steps.find((s) => s.id === id)
+        if (step && step.completedAt === null) step.scheduledFor = day
+      })
+    },
+
+    async deleteStep(id) {
+      update((state) => {
+        state.steps = state.steps.filter((s) => s.id !== id || s.completedAt !== null)
+      })
+    },
+
+    async listRepeatingSteps() {
+      return load().repeating ?? []
+    },
+
+    async createRepeatingStep(goalId, text) {
+      return update((state) => {
+        const template: RepeatingStep = { id: randomId(), goalId, text, createdAt: nowIso() }
+        state.repeating = [...(state.repeating ?? []), template]
+        return template
+      })
+    },
+
+    async deleteRepeatingStep(id) {
+      update((state) => {
+        state.repeating = (state.repeating ?? []).filter((t) => t.id !== id)
+        for (const step of state.steps) {
+          if (step.repeatingId === id) step.repeatingId = null
+        }
+      })
+    },
+
+    async addRepeatedStep(template, day) {
+      update((state) => {
+        const exists = state.steps.some(
+          (s) => s.repeatingId === template.id && s.scheduledFor === day,
+        )
+        if (exists) return
+        state.steps.push({
+          id: randomId(),
+          goalId: template.goalId,
+          text: template.text,
+          scheduledFor: day,
+          completedAt: null,
+          repeatingId: template.id,
+        })
       })
     },
 

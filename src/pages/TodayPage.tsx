@@ -1,19 +1,26 @@
 import { useMemo, useRef, useState } from 'react'
 import { BoostCard } from '../components/BoostCard'
 import { AddStepForm } from '../components/AddStepForm'
+import { CarryOverCard } from '../components/CarryOverCard'
 import { JustStartTimer } from '../components/JustStartTimer'
 import { cardClass, buttonPrimary, buttonSecondary } from '../components/ui'
 import { useApp } from '../app/appContext'
 import type { BadgeKey } from '../data/types'
 import {
+  addRepeatingStep,
   addTinyStep,
   completeTinyStep,
   loadTodayBoost,
+  moveStepToToday,
+  moveStepsToToday,
+  removeTinyStep,
   requestNewBoost,
   skipOnboarding,
   startFirstWin,
+  syncRepeatingSteps,
   toggleFavoriteBoost,
 } from '../domain/actions'
+import { carryOverSteps } from '../domain/carryOver'
 import { FirstRunCard } from '../components/FirstRunCard'
 import type { StarterGoal } from '../data/starterGoals'
 import { BADGE_INFO } from '../domain/progress'
@@ -35,9 +42,12 @@ export function TodayPage() {
   const [showStarterIdeas, setShowStarterIdeas] = useState(false)
   const inFirstRun = !profile.onboardedAt
   const showCard = inFirstRun || showStarterIdeas
+  const [movingLeftovers, setMovingLeftovers] = useState(false)
 
   const { data, reload } = useLoader(
     async () => {
+      // Habits that repeat daily get today's copy before steps are listed.
+      await syncRepeatingSteps(repo, today)
       const [boost, pullsUsed, favoriteIds, goals, steps] = await Promise.all([
         loadTodayBoost(repo, userId, today),
         repo.getBoostOffset(today),
@@ -66,6 +76,10 @@ export function TodayPage() {
   const todaySteps = steps.filter((s) => s.scheduledFor === today && goalTitle.has(s.goalId))
   const nextStep = todaySteps.find((s) => s.completedAt === null)
   const doneCount = todaySteps.filter((s) => s.completedAt).length
+  const leftovers = useMemo(
+    () => carryOverSteps(steps, new Set(goals.map((g) => g.id)), today),
+    [steps, goals, today],
+  )
 
   function celebrate(keys: BadgeKey[]) {
     if (keys.length === 0) return
@@ -139,15 +153,38 @@ export function TodayPage() {
     }
   }
 
-  async function handleAddStep(goalId: string, text: string) {
+  async function handleAddStep(goalId: string, text: string, repeat: boolean): Promise<boolean> {
     try {
-      await addTinyStep(repo, goalId, text, today)
+      if (repeat) await addRepeatingStep(repo, goalId, text, today)
+      else await addTinyStep(repo, goalId, text, today)
       reload()
-      notify('Step added for today.')
+      notify(repeat ? 'Step added. It will come back every day.' : 'Step added for today.')
+      return true
     } catch (error) {
       notify(friendlyError(error))
+      return false
     }
   }
+
+  async function runLeftoverAction(action: () => Promise<void>, message: string) {
+    setMovingLeftovers(true)
+    try {
+      await action()
+      notify(message)
+    } catch (error) {
+      notify(friendlyError(error))
+    } finally {
+      reload()
+      setMovingLeftovers(false)
+    }
+  }
+
+  const handleMoveLeftover = (id: string) =>
+    runLeftoverAction(() => moveStepToToday(repo, id, today), 'Moved to today.')
+  const handleMoveAllLeftovers = (ids: string[]) =>
+    runLeftoverAction(() => moveStepsToToday(repo, ids, today), 'Moved to today.')
+  const handleLetGoLeftover = (id: string) =>
+    runLeftoverAction(() => removeTinyStep(repo, id), 'Let go. Fresh start.')
 
   return (
     <>
@@ -196,6 +233,16 @@ export function TodayPage() {
         <p className={cardClass}>{data ? 'The boost library is empty right now.' : 'Loading today’s boost...'}</p>
       )}
 
+      <CarryOverCard
+        steps={leftovers}
+        goalTitles={goalTitle}
+        today={today}
+        busy={movingLeftovers}
+        onMove={handleMoveLeftover}
+        onMoveAll={handleMoveAllLeftovers}
+        onLetGo={handleLetGoLeftover}
+      />
+
       <section aria-labelledby="steps-heading" className={`${cardClass} space-y-4`}>
         <h2 id="steps-heading" className="text-lg font-semibold text-slate-900">
           Today&apos;s tiny steps
@@ -216,7 +263,10 @@ export function TodayPage() {
                 <p className={step.completedAt ? 'text-slate-500 line-through' : 'text-slate-900'}>
                   {step.text}
                 </p>
-                <p className="text-xs text-slate-500">{goalTitle.get(step.goalId)}</p>
+                <p className="text-xs text-slate-500">
+                  {goalTitle.get(step.goalId)}
+                  {step.repeatingId ? ' · Repeats daily' : ''}
+                </p>
               </div>
               {step.completedAt ? (
                 <span className="shrink-0 text-sm font-medium text-emerald-700">Done</span>
