@@ -4,7 +4,28 @@ import { daysBetween, type DayKey } from '../lib/time'
 /** Extra boosts a user can pull per day via "New one". */
 export const MAX_NEW_BOOSTS_PER_DAY = 3
 
+/** The most themes a person can choose. The database enforces the same limit. */
+export const MAX_BOOST_THEMES = 3
+
+/**
+ * A theme narrows the daily boost only when it leaves at least this many to rotate through.
+ * Fewer would repeat every few days, so the whole library is used instead.
+ */
+export const MIN_THEMED_BOOSTS = 5
+
 const EPOCH: DayKey = '1970-01-01'
+
+/** Every theme on offer: the distinct tags of the boosts, sorted. Owner-added tags appear on their own. */
+export function boostThemes(boosts: Boost[]): string[] {
+  return [...new Set(boosts.flatMap((b) => b.tags))].sort((a, b) => a.localeCompare(b))
+}
+
+/** The boosts that carry any chosen theme, or all of them when that would leave too few. */
+export function themedBoosts(boosts: Boost[], themes: string[]): Boost[] {
+  const chosen = new Set(themes)
+  const matching = boosts.filter((b) => b.tags.some((tag) => chosen.has(tag)))
+  return matching.length >= MIN_THEMED_BOOSTS ? matching : boosts
+}
 
 /** FNV-1a 32-bit hash. */
 export function hashString(input: string): number {
@@ -47,13 +68,18 @@ export function shuffleIds(ids: string[], seed: string): string[] {
  * a full library cycle passes before any boost repeats. Each "New one" press
  * moves the position forward by a fixed step, so extra pulls land on different
  * boosts from the default sequence.
+ *
+ * Chosen themes narrow the library first (see themedBoosts). The pick stays the same for the
+ * whole day for a given set of themes, but changing the themes can change today's boost.
  */
 export function pickDailyBoost(
-  boosts: Boost[],
+  allBoosts: Boost[],
   userId: string,
   day: DayKey,
   offset = 0,
+  themes: string[] = [],
 ): Boost | undefined {
+  const boosts = themedBoosts(allBoosts, themes)
   const count = boosts.length
   if (count === 0) return undefined
 

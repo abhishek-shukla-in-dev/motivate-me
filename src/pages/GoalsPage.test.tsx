@@ -16,7 +16,7 @@ function contextFor(repo: Repo, messages: string[], undos: NotifyAction[] = []):
   return {
     repo,
     userId: 'goals-test',
-    profile: { id: 'goals-test', displayName: 'Friend', timezone: 'UTC', xp: 0, createdAt: '', onboardedAt: '' },
+    profile: { id: 'goals-test', displayName: 'Friend', timezone: 'UTC', xp: 0, createdAt: '', onboardedAt: '', boostThemes: [] },
     today: TODAY,
     settings: { wallEnabled: true, stepIdeasEnabled: true, aiDailyGlobalLimit: 200 },
     refreshProfile: async () => {},

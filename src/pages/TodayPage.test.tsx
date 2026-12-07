@@ -66,6 +66,20 @@ describe('TodayPage', () => {
       expect(view.text()).toContain('0/1 steps done today')
     })
 
+    it('shows a boost from the chosen themes, and the whole library when none are chosen', async () => {
+      const { repo } = await withOneStep()
+      const make = (id: string, tag: string) => ({ id, text: `Text ${id}`, author: 'Me', tags: [tag] })
+      const library = [
+        ...Array.from({ length: 6 }, (_, i) => make(`focus-${i}`, 'focus')),
+        ...Array.from({ length: 6 }, (_, i) => make(`rest-${i}`, 'rest')),
+      ]
+      await repo.updateProfile({ boostThemes: ['rest'] })
+
+      const view = await open(broken(repo, { listBoosts: async () => library }))
+      expect(view.text()).toMatch(/Text rest-\d/)
+      expect(view.text()).not.toMatch(/Text focus-\d/)
+    })
+
     it('says so when the library is empty', async () => {
       const { repo } = await withOneStep()
       const empty = broken(repo, { listBoosts: async () => [] })

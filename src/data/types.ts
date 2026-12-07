@@ -8,6 +8,8 @@ export interface Profile {
   createdAt: string
   /** Set when the user finishes their first step or skips the first run. Null until then. */
   onboardedAt: string | null
+  /** Up to three boost tags the person likes. Empty means no preference. */
+  boostThemes: string[]
 }
 
 export interface Boost {

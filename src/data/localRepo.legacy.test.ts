@@ -97,4 +97,17 @@ describe('local repo with older saved data', () => {
     expect(active).toMatchObject({ title: 'Old goal', targetDay: null, completedAt: null })
     expect(archived).toMatchObject({ title: 'Old archived goal', targetDay: null, completedAt: null })
   })
+
+  it('gives a profile saved before boost themes existed an empty list', async () => {
+    const repo = createLocalRepo('legacy', 'UTC')
+    await repo.getProfile()
+    await repo.completeOnboarding()
+    const state = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY)!)
+    delete state.profile.boostThemes
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state))
+
+    expect((await repo.getProfile()).boostThemes).toEqual([])
+    await repo.updateProfile({ boostThemes: ['focus'] })
+    expect((await repo.getProfile()).boostThemes).toEqual(['focus'])
+  })
 })

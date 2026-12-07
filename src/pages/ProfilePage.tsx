@@ -4,6 +4,8 @@ import { useAuth } from '../auth/authContext'
 import { useApp } from '../app/appContext'
 import { buttonDanger, buttonPrimary, buttonSecondary, cardClass, inputClass } from '../components/ui'
 import type { Badge, BadgeKey } from '../data/types'
+import { boostThemes, MAX_BOOST_THEMES } from '../domain/boost'
+import { saveBoostThemes } from '../domain/actions'
 import { BADGE_INFO, levelProgress } from '../domain/progress'
 import { friendlyError } from '../lib/errors'
 import { loadReminderSettings, saveReminderSettings, type ReminderSettings } from '../lib/reminders'
@@ -14,6 +16,7 @@ export function ProfilePage() {
   const { mode, signOut } = useAuth()
   const [name, setName] = useState(profile.displayName)
   const [badges, setBadges] = useState<Badge[]>([])
+  const [themes, setThemes] = useState<string[]>([])
   const [reminder, setReminder] = useState<ReminderSettings>(() => loadReminderSettings())
   const [permission, setPermission] = useState<string>(
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
@@ -21,6 +24,7 @@ export function ProfilePage() {
 
   useEffect(() => {
     repo.listBadges().then(setBadges).catch((error: unknown) => notify(friendlyError(error)))
+    repo.listBoosts().then((boosts) => setThemes(boostThemes(boosts))).catch((error: unknown) => notify(friendlyError(error)))
   }, [repo, notify])
 
   const earned = new Set<BadgeKey>(badges.map((b) => b.key))
@@ -45,6 +49,18 @@ export function ProfilePage() {
       await repo.updateProfile({ timezone: deviceTz })
       await refreshProfile()
       notify(`Timezone set to ${deviceTz}.`)
+    } catch (error) {
+      notify(friendlyError(error))
+    }
+  }
+
+  async function handleTheme(theme: string) {
+    const chosen = profile.boostThemes
+    const next = chosen.includes(theme) ? chosen.filter((t) => t !== theme) : [...chosen, theme]
+    try {
+      await saveBoostThemes(repo, next)
+      await refreshProfile()
+      notify(next.length === 0 ? 'Boost themes cleared.' : 'Boost themes saved. Today\'s boost may change.')
     } catch (error) {
       notify(friendlyError(error))
     }
@@ -158,6 +174,39 @@ export function ProfilePage() {
           )}
         </div>
       </section>
+
+      {themes.length > 0 && (
+        <section aria-labelledby="themes-heading" className={`${cardClass} space-y-3`}>
+          <h2 id="themes-heading" className="text-lg font-semibold text-slate-900">
+            Boost themes
+          </h2>
+          <p className="text-sm text-slate-600">
+            Pick up to {MAX_BOOST_THEMES} themes and your daily boost will lean toward them. Leave them all off to see
+            everything. Your boost for today can change when you change these.
+          </p>
+          <ul aria-label="Boost themes" className="flex flex-wrap gap-2">
+            {themes.map((theme) => {
+              const on = profile.boostThemes.includes(theme)
+              const full = !on && profile.boostThemes.length >= MAX_BOOST_THEMES
+              return (
+                <li key={theme}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    disabled={full}
+                    onClick={() => handleTheme(theme)}
+                    className={`rounded-full px-3 py-1 text-sm capitalize ring-1 transition disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                      on ? 'bg-indigo-600 text-white ring-indigo-600' : 'bg-white text-slate-800 ring-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    {theme}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
 
       <section aria-labelledby="reminder-heading" className={`${cardClass} space-y-4`}>
         <h2 id="reminder-heading" className="text-lg font-semibold text-slate-900">

@@ -273,6 +273,91 @@ describe('ProfilePage', () => {
     })
   })
 
+  describe('boost themes', () => {
+    const themeButtons = (view: Mounted) =>
+      [...view.container.querySelectorAll<HTMLButtonElement>('ul[aria-label="Boost themes"] button')]
+    const themeButton = (view: Mounted, name: string) => {
+      const found = themeButtons(view).find((b) => b.textContent === name)
+      if (!found) throw new Error(`No theme ${name}`)
+      return found
+    }
+
+    it('offers each tag of the boost library once, none picked at first', async () => {
+      const repo = newRepo()
+      const boosts = await repo.listBoosts()
+      const tags = [...new Set(boosts.flatMap((b) => b.tags))].sort((a, b) => a.localeCompare(b))
+      page = await mountPage(<ProfilePage />, { repo, fresh: false })
+
+      expect(themeButtons(page).map((b) => b.textContent)).toEqual(tags)
+      expect(themeButtons(page).every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true)
+      expect(page.text()).toContain('Pick up to 3 themes')
+      expect(page.text()).toContain('Your boost for today can change')
+    })
+
+    it('saves a picked theme, marks it as pressed, and says today\'s boost may change', async () => {
+      const repo = newRepo()
+      page = await mountPage(<ProfilePage />, { repo, fresh: false })
+
+      await page.click(themeButton(page, 'focus'))
+
+      expect((await repo.getProfile()).boostThemes).toEqual(['focus'])
+      expect(themeButton(page, 'focus').getAttribute('aria-pressed')).toBe('true')
+      expect(page.messages).toEqual(['Boost themes saved. Today\'s boost may change.'])
+    })
+
+    it('unpicks a theme, and says so when none are left', async () => {
+      const repo = newRepo()
+      await repo.updateProfile({ boostThemes: ['focus'] })
+      page = await mountPage(<ProfilePage />, { repo, fresh: false })
+
+      await page.click(themeButton(page, 'focus'))
+
+      expect((await repo.getProfile()).boostThemes).toEqual([])
+      expect(themeButton(page, 'focus').getAttribute('aria-pressed')).toBe('false')
+      expect(page.messages).toEqual(['Boost themes cleared.'])
+    })
+
+    it('stops at three: the others cannot be picked until one is unpicked', async () => {
+      const repo = newRepo()
+      await repo.updateProfile({ boostThemes: ['focus', 'habits', 'growth'] })
+      page = await mountPage(<ProfilePage />, { repo, fresh: false })
+
+      const pressed = themeButtons(page).filter((b) => b.getAttribute('aria-pressed') === 'true')
+      const others = themeButtons(page).filter((b) => b.getAttribute('aria-pressed') === 'false')
+      expect(pressed.map((b) => b.disabled)).toEqual([false, false, false])
+      expect(others.length).toBeGreaterThan(0)
+      expect(others.every((b) => b.disabled)).toBe(true)
+
+      await page.click(themeButton(page, 'growth'))
+      expect(themeButtons(page).some((b) => b.disabled)).toBe(false)
+    })
+
+    it('says something went wrong when the themes cannot be saved', async () => {
+      const base = newRepo()
+      const repo = failing(base, { updateProfile: () => Promise.reject(new Error('offline')) })
+      page = await mountPage(<ProfilePage />, { repo, fresh: false })
+
+      await page.click(themeButton(page, 'focus'))
+
+      expect(page.messages).toEqual([GENERIC])
+      expect(themeButton(page, 'focus').getAttribute('aria-pressed')).toBe('false')
+    })
+
+    it('hides the section when the library has no tags, and says something when it cannot load', async () => {
+      const base = newRepo()
+      page = await mountPage(<ProfilePage />, { repo: failing(base, { listBoosts: async () => [] }), fresh: false })
+      expect(page.query('ul[aria-label="Boost themes"]')).toBeNull()
+      expect(page.text()).not.toContain('Boost themes')
+      page.unmount()
+
+      page = await mountPage(<ProfilePage />, {
+        repo: failing(base, { listBoosts: () => Promise.reject(new Error('offline')) }),
+        fresh: false,
+      })
+      expect(page.messages).toEqual([GENERIC])
+    })
+  })
+
   describe('signing out', () => {
     it('shows a Sign out button only for signed-in accounts, and uses it', async () => {
       const signOut = vi.fn(async () => {})

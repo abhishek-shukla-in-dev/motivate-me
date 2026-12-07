@@ -50,12 +50,14 @@ export function TodayPage() {
   const inFirstRun = !profile.onboardedAt
   const [movingLeftovers, setMovingLeftovers] = useState(false)
 
+  // A new array each time the profile reloads would refetch everything, so depend on its contents.
+  const themesKey = profile.boostThemes.join(',')
   const { data, reload } = useLoader(
     async () => {
       // Habits that repeat daily get today's copy before steps are listed.
       await syncRepeatingSteps(repo, today)
       const [boost, pullsUsed, favoriteIds, goals, steps] = await Promise.all([
-        loadTodayBoost(repo, userId, today),
+        loadTodayBoost(repo, userId, today, profile.boostThemes),
         repo.getBoostOffset(today),
         repo.listFavoriteIds(),
         repo.listGoals(),
@@ -63,7 +65,7 @@ export function TodayPage() {
       ])
       return { boost: boost ?? null, pullsUsed, favoriteIds, goals, steps }
     },
-    [repo, userId, today],
+    [repo, userId, today, themesKey],
     (error) => notify(friendlyError(error)),
   )
 

@@ -70,6 +70,7 @@ function initialState(userId: string, timezone: string): LocalState {
       xp: 0,
       createdAt,
       onboardedAt: null,
+      boostThemes: [],
     },
     favorites: [],
     boostOffsets: {},
@@ -105,6 +106,8 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
         if (parsed.profile?.id === userId) {
           // Runs saved before terms were stored get them from the catalog.
           parsed.enrollments = parsed.enrollments.map(withTerms)
+          // Profiles saved before boost themes existed have none chosen.
+          parsed.profile.boostThemes = parsed.profile.boostThemes ?? []
           // Goals saved before target days and finishing existed get empty values.
           parsed.goals = parsed.goals.map((g) => ({
             ...g,
@@ -150,6 +153,7 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
       return update((state) => {
         if (patch.displayName !== undefined) state.profile.displayName = patch.displayName
         if (patch.timezone !== undefined) state.profile.timezone = patch.timezone
+        if (patch.boostThemes !== undefined) state.profile.boostThemes = [...patch.boostThemes]
         return { ...state.profile }
       })
     },

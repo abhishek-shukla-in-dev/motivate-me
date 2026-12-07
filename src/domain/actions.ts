@@ -2,7 +2,7 @@ import type { Repo } from '../data/repo'
 import type { BadgeKey, Enrollment, TinyStep } from '../data/types'
 import { daysBetween, type DayKey } from '../lib/time'
 import { isRealDay, MAX_TARGET_DAYS_AHEAD } from './goalTarget'
-import { MAX_NEW_BOOSTS_PER_DAY, pickDailyBoost } from './boost'
+import { MAX_BOOST_THEMES, MAX_NEW_BOOSTS_PER_DAY, pickDailyBoost } from './boost'
 import { checkNote, MAX_NOTES_PER_DAY } from './moderation'
 import { earnedBadgeKeys, type BadgeStats, XP } from './progress'
 import { currentStreak } from './streaks'
@@ -287,9 +287,19 @@ export async function requestNewBoost(repo: Repo, day: DayKey): Promise<void> {
   await repo.bumpBoostOffset(day)
 }
 
-export async function loadTodayBoost(repo: Repo, userId: string, day: DayKey) {
+export async function loadTodayBoost(repo: Repo, userId: string, day: DayKey, themes: string[] = []) {
   const [boosts, offset] = await Promise.all([repo.listBoosts(), repo.getBoostOffset(day)])
-  return pickDailyBoost(boosts, userId, day, offset)
+  return pickDailyBoost(boosts, userId, day, offset, themes)
+}
+
+/** Saves the themes a person wants their boosts to lean toward. Up to three; none clears them. */
+export async function saveBoostThemes(repo: Repo, themes: string[]): Promise<string[]> {
+  const clean = [...new Set(themes.map((t) => t.trim()).filter((t) => t.length > 0))]
+  if (clean.length > MAX_BOOST_THEMES) {
+    throw new UserError(`Pick up to ${MAX_BOOST_THEMES} themes.`)
+  }
+  const profile = await repo.updateProfile({ boostThemes: clean })
+  return profile.boostThemes
 }
 
 export async function postCheerNote(repo: Repo, raw: string, today: DayKey) {

@@ -18,7 +18,7 @@ function contextFor(repo: Repo): AppContextValue {
   return {
     repo,
     userId: 'recap-card-test',
-    profile: { id: 'recap-card-test', displayName: 'Friend', timezone: 'UTC', xp: 0, createdAt: '', onboardedAt: '' },
+    profile: { id: 'recap-card-test', displayName: 'Friend', timezone: 'UTC', xp: 0, createdAt: '', onboardedAt: '', boostThemes: [] },
     today: TODAY,
     settings: { wallEnabled: true, stepIdeasEnabled: true, aiDailyGlobalLimit: 200 },
     refreshProfile: async () => {},

@@ -15,7 +15,7 @@ function contextFor(repo: Repo, messages: string[]): AppContextValue {
   return {
     repo,
     userId: 'challenges-test',
-    profile: { id: 'challenges-test', displayName: 'Friend', timezone: 'UTC', xp: 0, createdAt: '', onboardedAt: '' },
+    profile: { id: 'challenges-test', displayName: 'Friend', timezone: 'UTC', xp: 0, createdAt: '', onboardedAt: '', boostThemes: [] },
     today: TODAY,
     settings: { wallEnabled: true, stepIdeasEnabled: true, aiDailyGlobalLimit: 200 },
     refreshProfile: async () => {},

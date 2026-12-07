@@ -29,6 +29,16 @@ export function describeRepoContract(name: string, makeRepo: () => Promise<Repo>
       expect((await repo.getProfile()).displayName).toBe('Contract Tester')
     })
 
+    it('saves boost themes and clears them again', async () => {
+      const saved = await repo.updateProfile({ boostThemes: ['focus', 'habits'] })
+      expect(saved.boostThemes).toEqual(['focus', 'habits'])
+      expect((await repo.getProfile()).boostThemes).toEqual(['focus', 'habits'])
+      // Saving other fields leaves the themes alone.
+      await repo.updateProfile({ displayName: 'Contract Tester' })
+      expect((await repo.getProfile()).boostThemes).toEqual(['focus', 'habits'])
+      expect((await repo.updateProfile({ boostThemes: [] })).boostThemes).toEqual([])
+    })
+
     it('adds XP to the profile', async () => {
       const before = (await repo.getProfile()).xp
       await repo.addXp(10)

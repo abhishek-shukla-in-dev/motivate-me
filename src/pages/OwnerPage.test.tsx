@@ -60,7 +60,7 @@ function contextFor(repo: Repo): AppContextValue {
   return {
     repo,
     userId: 'owner-test',
-    profile: { id: 'owner-test', displayName: 'Owner', timezone: 'UTC', xp: 0, createdAt: '', onboardedAt: '' },
+    profile: { id: 'owner-test', displayName: 'Owner', timezone: 'UTC', xp: 0, createdAt: '', onboardedAt: '', boostThemes: [] },
     today: TODAY,
     settings: { wallEnabled: true, stepIdeasEnabled: true, aiDailyGlobalLimit: 200 },
     refreshProfile: async () => {},

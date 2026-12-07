@@ -104,6 +104,7 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
       const update: Row = {}
       if (patch.displayName !== undefined) update.display_name = patch.displayName
       if (patch.timezone !== undefined) update.timezone = patch.timezone
+      if (patch.boostThemes !== undefined) update.boost_themes = patch.boostThemes
       const row = await run<Row>(
         from('profiles').update(update).eq('id', userId).select().single(),
       )
@@ -453,6 +454,7 @@ function mapProfile(row: Row): Profile {
     xp: Number(row.xp),
     createdAt: String(row.created_at),
     onboardedAt: row.onboarded_at ? String(row.onboarded_at) : null,
+    boostThemes: Array.isArray(row.boost_themes) ? (row.boost_themes as string[]) : [],
   }
 }
 

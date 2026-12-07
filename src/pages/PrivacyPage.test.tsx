@@ -17,7 +17,7 @@ describe('PrivacyPage', () => {
     expect(page.get<HTMLAnchorElement>('a[href="/"]').textContent).toBe('Back to Motivate Me')
 
     const text = page.text()
-    for (const topic of ['goals', 'tiny steps', 'challenge check-ins', 'favorites', 'badges', 'XP', 'notes you post']) {
+    for (const topic of ['boost themes you pick', 'target date', 'goals', 'tiny steps', 'challenge check-ins', 'favorites', 'badges', 'XP', 'notes you post']) {
       expect(text.toLowerCase()).toContain(topic.toLowerCase())
     }
   })

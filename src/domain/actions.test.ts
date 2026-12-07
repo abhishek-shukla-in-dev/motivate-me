@@ -11,6 +11,7 @@ import {
   editTinyStep,
   enrollInChallenge,
   finishGoal,
+  loadTodayBoost,
   MAX_ACTIVE_CHALLENGES,
   MAX_CHECKIN_NOTE_LENGTH,
   moveStepToToday,
@@ -20,6 +21,7 @@ import {
   renameGoalTitle,
   restoreRemovedStep,
   reportCheerNote,
+  saveBoostThemes,
   setGoalTargetDay,
   sendFeedback,
   requestNewBoost,
@@ -644,5 +646,53 @@ describe('finishing a goal', () => {
     const other = await repo.createGoal('Other')
     await repo.archiveGoal(other.id)
     expect(await syncBadges(repo, TODAY)).not.toContain('goal_done')
+  })
+})
+
+describe('boost themes', () => {
+  let repo: Repo
+
+  beforeEach(() => {
+    localStorage.removeItem(LOCAL_STORAGE_KEY)
+    repo = freshRepo()
+  })
+
+  it('saves the themes on the profile, trimmed and without repeats', async () => {
+    const saved = await saveBoostThemes(repo, [' focus ', 'rest', 'focus', ''])
+    expect(saved).toEqual(['focus', 'rest'])
+    expect((await repo.getProfile()).boostThemes).toEqual(['focus', 'rest'])
+  })
+
+  it('clears them with an empty list', async () => {
+    await saveBoostThemes(repo, ['focus'])
+    expect(await saveBoostThemes(repo, [])).toEqual([])
+  })
+
+  it('accepts three and refuses a fourth, leaving the saved themes alone', async () => {
+    await saveBoostThemes(repo, ['a', 'b', 'c'])
+    await expect(saveBoostThemes(repo, ['a', 'b', 'c', 'd'])).rejects.toThrow('Pick up to 3 themes.')
+    await expect(saveBoostThemes(repo, ['a', 'b', 'c', 'd'])).rejects.toBeInstanceOf(UserError)
+    expect((await repo.getProfile()).boostThemes).toEqual(['a', 'b', 'c'])
+  })
+
+  it('counts a repeated theme once toward the limit of three', async () => {
+    expect(await saveBoostThemes(repo, ['a', 'a', 'b', 'c'])).toEqual(['a', 'b', 'c'])
+  })
+
+  it('loads today\'s boost from the chosen theme, and from everything when none is chosen', async () => {
+    const make = (id: string, tag: string) => ({ id, text: id, author: 'Me', tags: [tag] })
+    const focus = Array.from({ length: 6 }, (_, i) => make(`f${i}`, 'focus'))
+    const rest = Array.from({ length: 6 }, (_, i) => make(`r${i}`, 'rest'))
+    const stubbed = Object.assign(Object.create(repo) as Repo, { listBoosts: async () => [...focus, ...rest] })
+
+    for (let i = 0; i < 12; i++) {
+      const day = `2026-12-${String(i + 1).padStart(2, '0')}`
+      expect((await loadTodayBoost(stubbed, USER, day, ['focus']))?.tags).toEqual(['focus'])
+    }
+    const everything = new Set<string>()
+    for (let i = 0; i < 12; i++) {
+      everything.add((await loadTodayBoost(stubbed, USER, `2026-12-${String(i + 1).padStart(2, '0')}`))!.id)
+    }
+    expect(everything.size).toBe(12)
   })
 })

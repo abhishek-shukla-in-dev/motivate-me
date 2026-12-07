@@ -81,9 +81,23 @@ describe('supabaseRepo: settings and profile', () => {
       xp: 40,
       createdAt: '2026-12-01T00:00:00Z',
       onboardedAt: null,
+      boostThemes: [],
     })
     expect(fake.last().name).toBe('profiles')
     expect(hasCall(fake.last(), 'eq', ['id', USER])).toBe(true)
+  })
+
+  it('maps the boost themes a person chose', async () => {
+    const { repo } = setup({ data: { ...profileRow, boost_themes: ['focus', 'habits'] } })
+    expect((await repo.getProfile()).boostThemes).toEqual(['focus', 'habits'])
+  })
+
+  it('saves boost themes through the profile and nothing else', async () => {
+    const { repo, fake } = setup({ data: profileRow })
+    await repo.updateProfile({ boostThemes: ['focus'] })
+    expect(callArgs(fake.last(), 'update')).toEqual([{ boost_themes: ['focus'] }])
+    await repo.updateProfile({ boostThemes: [] })
+    expect(callArgs(fake.last(), 'update')).toEqual([{ boost_themes: [] }])
   })
 
   it('maps a profile that finished onboarding', async () => {

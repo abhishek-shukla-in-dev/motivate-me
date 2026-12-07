@@ -1,5 +1,5 @@
--- Profile column checks. People can change their own name, timezone and onboarding
--- flag, but not their XP. Run after migrations, against a disposable database or
+-- Profile column checks. People can change their own name, timezone, onboarding
+-- flag and boost themes, but not their XP. Run after migrations, against a disposable database or
 -- production inside a rolled-back transaction:
 --   npx supabase db query --remote --yes -f supabase/tests/profile_column_grants.sql
 -- Raises "FAIL: ..." if a check fails. Otherwise raises "RESULTS: ..." with the
@@ -39,6 +39,29 @@ begin
   update public.profiles set onboarded_at = now() where id = '00000000-0000-0000-0000-0000000000c1';
   get diagnostics n = row_count;
   r := r || case when n = 1 then 'onboarded_at ok; ' else 'FAIL onboarded_at; ' end;
+
+  -- Boost themes can be set (up to three, kept short) and cleared.
+  update public.profiles set boost_themes = array['focus', 'habits'] where id = '00000000-0000-0000-0000-0000000000c1';
+  get diagnostics n = row_count;
+  r := r || case when n = 1 then 'boost_themes ok; ' else 'FAIL boost_themes; ' end;
+
+  begin
+    update public.profiles set boost_themes = array['a', 'b', 'c', 'd'] where id = '00000000-0000-0000-0000-0000000000c1';
+    r := r || 'FAIL four themes accepted; ';
+  exception when check_violation then
+    r := r || 'four themes refused; ';
+  end;
+
+  begin
+    update public.profiles set boost_themes = array[repeat('x', 101)] where id = '00000000-0000-0000-0000-0000000000c1';
+    r := r || 'FAIL a very long theme accepted; ';
+  exception when check_violation then
+    r := r || 'long theme refused; ';
+  end;
+
+  update public.profiles set boost_themes = '{}' where id = '00000000-0000-0000-0000-0000000000c1';
+  get diagnostics n = row_count;
+  r := r || case when n = 1 then 'themes cleared; ' else 'FAIL clear themes; ' end;
 
   if r like '%FAIL%' then
     raise exception 'FAIL: %', r;
