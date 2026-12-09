@@ -9,6 +9,7 @@ import { ActionsSection } from './owner/ActionsSection'
 import { AnnouncementsSection } from './owner/AnnouncementsSection'
 import { ContentSection } from './owner/ContentSection'
 import { FeedbackSection } from './owner/FeedbackSection'
+import { InsightsSection } from './owner/InsightsSection'
 import { ModerationSection } from './owner/ModerationSection'
 import { OwnerSection } from './owner/OwnerSection'
 import { SettingsSection } from './owner/SettingsSection'
@@ -72,6 +73,7 @@ export function OwnerPage() {
         </ul>
       </OwnerSection>
 
+      <InsightsSection />
       <SettingsSection />
       <AnnouncementsSection />
       <ModerationSection />

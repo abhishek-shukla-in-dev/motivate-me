@@ -252,4 +252,31 @@ describe('local owner API', () => {
       expect((failure as Error).message).toBe('Admin tools are only available in the live app.')
     }
   })
+
+  it('returns aggregate insights from owner_insights and empty defaults when null or in local mode', async () => {
+    const sample = {
+      weeklyActive: [{ weekStart: '2026-12-07', activeUsers: 3, stepsCompleted: 14 }],
+      challenges: [{ id: 'c1', title: 'Walk 7 days', totalRuns: 4, activeRuns: 1, completedRuns: 2 }],
+      wallLast30d: { notesPosted: 5, reactions: { heart: 7, strong: 2, thanks: 1 } },
+      aiLast30d: [{ weekStart: '2026-12-07', requests: 9, errors: 1, estimatedUsd: 0.0042 }],
+    }
+    const { api, fake } = setup({ data: sample })
+    expect(await api.getInsights()).toEqual(sample)
+    expect(fake.last().name).toBe('owner_insights')
+
+    const empty = setup({ data: null })
+    expect(await empty.api.getInsights()).toEqual({
+      weeklyActive: [],
+      challenges: [],
+      wallLast30d: { notesPosted: 0, reactions: { heart: 0, strong: 0, thanks: 0 } },
+      aiLast30d: [],
+    })
+
+    expect(await localOwnerApi.getInsights()).toEqual({
+      weeklyActive: [],
+      challenges: [],
+      wallLast30d: { notesPosted: 0, reactions: { heart: 0, strong: 0, thanks: 0 } },
+      aiLast30d: [],
+    })
+  })
 })

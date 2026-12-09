@@ -19,6 +19,7 @@ import { AccountsSection } from './AccountsSection'
 import { ActionsSection } from './ActionsSection'
 import { AnnouncementsSection } from './AnnouncementsSection'
 import { ContentSection } from './ContentSection'
+import { InsightsSection } from './InsightsSection'
 import { runOwnerAction } from './runOwnerAction'
 import { SettingsSection } from './SettingsSection'
 
@@ -52,6 +53,12 @@ function fakeOwner(overrides: Partial<OwnerApi> = {}): Fake {
         globalDailyLimit: 200,
       }),
     ),
+    getInsights: vi.fn(async () => ({
+      weeklyActive: [],
+      challenges: [],
+      wallLast30d: { notesPosted: 0, reactions: { heart: 0, strong: 0, thanks: 0 } },
+      aiLast30d: [],
+    })),
     listAccounts: vi.fn(async () => [] as AccountSummary[]),
     renameAccount: vi.fn(async () => {}),
     blockAccount: vi.fn(async () => 0),
@@ -857,6 +864,49 @@ describe('admin sections', () => {
       const view = await open(<ActionsSection />, owner)
       expect(view.messages).toEqual([GENERIC])
       expect(view.text()).toContain('Loading...')
+    })
+  })
+
+  describe('InsightsSection', () => {
+    it('renders weekly active users, challenge completion rates, wall stats and AI costs', async () => {
+      const owner = fakeOwner({
+        getInsights: async () => ({
+          weeklyActive: [
+            { weekStart: '2026-12-07', activeUsers: 1, stepsCompleted: 1 },
+            { weekStart: '2026-12-14', activeUsers: 4, stepsCompleted: 12 },
+          ],
+          challenges: [
+            { id: 'c1', title: 'Walk daily', totalRuns: 4, activeRuns: 1, completedRuns: 3 },
+            { id: 'c2', title: 'Read daily', totalRuns: 0, activeRuns: 0, completedRuns: 0 },
+          ],
+          wallLast30d: { notesPosted: 6, reactions: { heart: 5, strong: 3, thanks: 2 } },
+          aiLast30d: [{ weekStart: '2026-12-14', requests: 10, errors: 1, estimatedUsd: 0.005 }],
+        }),
+      })
+      const view = await open(<InsightsSection />, owner)
+
+      expect(view.text()).toContain('1 person · 1 step')
+      expect(view.text()).toContain('4 people · 12 steps')
+      expect(view.text()).toContain('Walk daily')
+      expect(view.text()).toContain('3/4 completed (75%) · 1 active')
+      expect(view.text()).toContain('0/0 completed (0%) · 0 active')
+      expect(view.text()).toContain('6 notes posted · 10 reactions (Heart 5, Strong 3, Thanks 2)')
+      expect(view.text()).toContain('10 requests · 1 errors · $0.0050')
+    })
+
+    it('shows empty states and reports load failures', async () => {
+      const empty = await open(<InsightsSection />, fakeOwner())
+      expect(empty.text()).toContain('No weekly data yet.')
+      expect(empty.text()).toContain('No challenges yet.')
+      expect(empty.text()).toContain('No AI requests yet.')
+      empty.unmount()
+
+      const broken = await open(
+        <InsightsSection />,
+        fakeOwner({ getInsights: vi.fn(() => Promise.reject(new Error('offline'))) }),
+      )
+      expect(broken.messages).toEqual([GENERIC])
+      expect(broken.text()).toContain('Loading insights...')
     })
   })
 })

@@ -45,6 +45,17 @@ export interface AiUsage {
   globalDailyLimit: number
 }
 
+/** Aggregate-only product health metrics. Counts only: never user text or emails. */
+export interface OwnerInsights {
+  weeklyActive: Array<{ weekStart: string; activeUsers: number; stepsCompleted: number }>
+  challenges: Array<{ id: string; title: string; totalRuns: number; activeRuns: number; completedRuns: number }>
+  wallLast30d: {
+    notesPosted: number
+    reactions: { heart: number; strong: number; thanks: number }
+  }
+  aiLast30d: Array<{ weekStart: string; requests: number; errors: number; estimatedUsd: number }>
+}
+
 export interface OwnerBoost {
   id: string
   text: string
@@ -116,6 +127,7 @@ export interface OwnerApi {
   /** Changes one switch. The database refuses unknown keys and wrong value types. */
   setSetting(key: SettingKey, value: boolean | number): Promise<void>
   aiUsage(): Promise<AiUsage>
+  getInsights(): Promise<OwnerInsights>
 
   listAccounts(): Promise<AccountSummary[]>
   renameAccount(id: string, name: string): Promise<void>
@@ -279,6 +291,18 @@ export function createSupabaseOwnerApi(client: SupabaseClient): OwnerApi {
       }
     },
 
+    async getInsights() {
+      const data = await call<OwnerInsights | null>('owner_insights')
+      return (
+        data ?? {
+          weeklyActive: [],
+          challenges: [],
+          wallLast30d: { notesPosted: 0, reactions: { heart: 0, strong: 0, thanks: 0 } },
+          aiLast30d: [],
+        }
+      )
+    },
+
     async listAccounts() {
       const rows = await call<Row[]>('owner_accounts')
       return rows.map((row) => ({
@@ -363,6 +387,14 @@ export const localOwnerApi: OwnerApi = {
   },
   async aiUsage() {
     return { requestsLastDay: 0, inputTokens: 0, outputTokens: 0, estimatedUsd: 0, globalDailyLimit: 0 }
+  },
+  async getInsights() {
+    return {
+      weeklyActive: [],
+      challenges: [],
+      wallLast30d: { notesPosted: 0, reactions: { heart: 0, strong: 0, thanks: 0 } },
+      aiLast30d: [],
+    }
   },
   async listAccounts() {
     return []

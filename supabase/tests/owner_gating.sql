@@ -27,6 +27,7 @@ select public.owner_rename_account('00000000-0000-0000-0000-000000000f02'::uuid,
 select public.owner_hide_account_notes('00000000-0000-0000-0000-000000000f02'::uuid)
 select public.owner_restore_account_notes('00000000-0000-0000-0000-000000000f02'::uuid)
 select public.owner_ai_usage()
+select public.owner_insights()
 select public.owner_save_boost('gating-boost', 'Text', 'Author', array['a']::text[], true)
 select public.owner_save_challenge('gating-challenge', 'Title', 'Description', 7, 50, true)
 select public.owner_set_boost_active('b001', false)
