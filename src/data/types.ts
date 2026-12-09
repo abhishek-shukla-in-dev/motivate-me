@@ -1,4 +1,4 @@
-import type { DayKey } from '../lib/time'
+import type { DayKey, Weekday } from '../lib/time'
 
 export interface Profile {
   id: string
@@ -41,11 +41,12 @@ export interface TinyStep {
   repeatingId?: string | null
 }
 
-/** A step that reappears every day until the user stops repeating it. */
+/** A step that reappears on chosen days of the week (1 = Mon .. 7 = Sun) until stopped. */
 export interface RepeatingStep {
   id: string
   goalId: string
   text: string
+  daysOfWeek: Weekday[]
   createdAt: string
 }
 

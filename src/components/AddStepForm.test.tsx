@@ -124,8 +124,31 @@ describe('AddStepForm', () => {
     })
     await typeStep('Drink water')
     await submit()
-    expect(onAdd).toHaveBeenCalledWith('g1', 'Drink water', true)
+    expect(onAdd).toHaveBeenCalledWith('g1', 'Drink water', true, [1, 2, 3, 4, 5, 6, 7])
     expect(checkbox.checked).toBe(false)
+  })
+
+  it('lets the user pick a preset or toggle individual weekdays, and keeps at least one day', async () => {
+    const onAdd = vi.fn().mockResolvedValue(true)
+    await render([goal('g1', 'Read more')], onAdd)
+    const checkbox = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    await act(async () => {
+      checkbox.click()
+    })
+    const btn = (name: string) =>
+      [...container.querySelectorAll('button')].find(
+        (b) => b.getAttribute('aria-label') === name || b.textContent?.trim() === name,
+      )!
+
+    // Quick preset: Weekends -> [6, 7], then uncheck Sunday -> [6], then clicking Saturday does not leave 0 days.
+    await act(async () => btn('Weekends').click())
+    await act(async () => btn('Sunday').click())
+    await act(async () => btn('Saturday').click())
+    await act(async () => btn('Monday').click())
+
+    await typeStep('Long walk')
+    await submit()
+    expect(onAdd).toHaveBeenCalledWith('g1', 'Long walk', true, [1, 6])
   })
 
   it('keeps the repeat choice when adding fails', async () => {

@@ -41,7 +41,12 @@ describe('supabaseRepo: how errors are handled', () => {
     await expect(duplicate.repo.awardBadge('first_step')).resolves.toBeUndefined()
     await expect(duplicate.repo.completeOnboarding()).resolves.toBeUndefined()
     await expect(duplicate.repo.checkIn('e1', 1, '2026-12-07')).resolves.toBeUndefined()
-    await expect(duplicate.repo.addRepeatedStep({ id: 'r1', goalId: 'g1', text: 't', createdAt: '' }, '2026-12-07')).resolves.toBeUndefined()
+    await expect(
+      duplicate.repo.addRepeatedStep(
+        { id: 'r1', goalId: 'g1', text: 't', daysOfWeek: [1, 2, 3, 4, 5, 6, 7], createdAt: '' },
+        '2026-12-07',
+      ),
+    ).resolves.toBeUndefined()
 
     const other = setup({ error: { message: 'nope', code: '42501' } })
     await expect(other.repo.awardBadge('first_step')).rejects.toThrow('nope')
@@ -296,13 +301,17 @@ describe('supabaseRepo: steps', () => {
   })
 
   it('lists, creates and deletes repeating steps', async () => {
-    const row = { id: 'r1', goal_id: 'g1', text: 'Stretch', created_at: '2026-12-01' }
+    const row = { id: 'r1', goal_id: 'g1', text: 'Stretch', days_of_week: [1, 3, 5], created_at: '2026-12-01' }
     const list = setup({ data: [row] })
-    expect(await list.repo.listRepeatingSteps()).toEqual([{ id: 'r1', goalId: 'g1', text: 'Stretch', createdAt: '2026-12-01' }])
+    expect(await list.repo.listRepeatingSteps()).toEqual([
+      { id: 'r1', goalId: 'g1', text: 'Stretch', daysOfWeek: [1, 3, 5], createdAt: '2026-12-01' },
+    ])
 
     const create = setup({ data: row })
-    expect((await create.repo.createRepeatingStep('g1', 'Stretch')).id).toBe('r1')
-    expect(callArgs(create.fake.last(), 'insert')).toEqual([{ user_id: USER, goal_id: 'g1', text: 'Stretch' }])
+    expect((await create.repo.createRepeatingStep('g1', 'Stretch', [1, 3, 5])).daysOfWeek).toEqual([1, 3, 5])
+    expect(callArgs(create.fake.last(), 'insert')).toEqual([
+      { user_id: USER, goal_id: 'g1', text: 'Stretch', days_of_week: [1, 3, 5] },
+    ])
 
     const remove = setup()
     await remove.repo.deleteRepeatingStep('r1')
@@ -312,7 +321,10 @@ describe('supabaseRepo: steps', () => {
 
   it('adds the day\'s copy of a repeating step with its template id', async () => {
     const { repo, fake } = setup()
-    await repo.addRepeatedStep({ id: 'r1', goalId: 'g1', text: 'Stretch', createdAt: '' }, '2026-12-07')
+    await repo.addRepeatedStep(
+      { id: 'r1', goalId: 'g1', text: 'Stretch', daysOfWeek: [1, 2, 3, 4, 5, 6, 7], createdAt: '' },
+      '2026-12-07',
+    )
     expect(callArgs(fake.last(), 'insert')).toEqual([
       { user_id: USER, goal_id: 'g1', text: 'Stretch', scheduled_for: '2026-12-07', repeating_id: 'r1' },
     ])

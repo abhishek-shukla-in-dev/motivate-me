@@ -1,10 +1,11 @@
 import type { Repo } from '../data/repo'
 import { REACTION_KINDS, type BadgeKey, type Enrollment, type ReactionKind, type TinyStep } from '../data/types'
-import { daysBetween, type DayKey } from '../lib/time'
+import { addDays, daysBetween, type DayKey, type Weekday } from '../lib/time'
 import { isRealDay, MAX_TARGET_DAYS_AHEAD } from './goalTarget'
 import { MAX_BOOST_THEMES, MAX_NEW_BOOSTS_PER_DAY, pickDailyBoost } from './boost'
 import { checkNote, MAX_NOTES_PER_DAY } from './moderation'
 import { earnedBadgeKeys, type BadgeStats, XP } from './progress'
+import { ALL_WEEKDAYS, isScheduledOn, normalizeDaysOfWeek } from './repeatSchedule'
 import { currentStreak } from './streaks'
 
 /** An error whose message is safe to show directly to the user. */
@@ -60,14 +61,24 @@ export async function addTinyStep(repo: Repo, goalId: string, text: string, toda
   return repo.addStep(goalId, cleanStepText(text), today)
 }
 
-/** Adds a step for today that also reappears every day until the user stops it. */
-export async function addRepeatingStep(repo: Repo, goalId: string, text: string, today: DayKey) {
-  const template = await repo.createRepeatingStep(goalId, cleanStepText(text))
-  await repo.addRepeatedStep(template, today)
+/** Adds a step that reappears on the chosen weekdays until the user stops it. */
+export async function addRepeatingStep(
+  repo: Repo,
+  goalId: string,
+  text: string,
+  today: DayKey,
+  daysOfWeek: readonly Weekday[] = ALL_WEEKDAYS,
+) {
+  const days = normalizeDaysOfWeek(daysOfWeek)
+  if (days.length === 0) throw new UserError('Pick at least one day to repeat.')
+  const template = await repo.createRepeatingStep(goalId, cleanStepText(text), days)
+  if (isScheduledOn(days, today)) {
+    await repo.addRepeatedStep(template, today)
+  }
 }
 
 /**
- * Makes sure every repeating step has its copy for today. Safe to call as often
+ * Makes sure every repeating step scheduled for today has its copy. Safe to call as often
  * as you like. Days the app was not opened are not backfilled, so a missed day
  * never leaves a pile of overdue steps. Repeats on archived goals pause until
  * the goal is restored.
@@ -82,6 +93,7 @@ export async function syncRepeatingSteps(repo: Repo, today: DayKey): Promise<voi
   )
   for (const template of templates) {
     if (!activeGoalIds.has(template.goalId) || haveToday.has(template.id)) continue
+    if (!isScheduledOn(template.daysOfWeek, today)) continue
     await repo.addRepeatedStep(template, today)
   }
 }
@@ -126,6 +138,17 @@ export async function moveStepToToday(repo: Repo, stepId: string, today: DayKey)
   const step = await findUnfinishedStep(repo, stepId, 'moved')
   if (step.scheduledFor === today) return
   await repo.moveStep(stepId, today)
+}
+
+/** Snoozes an unfinished step to tomorrow. */
+export async function snoozeStepToTomorrow(repo: Repo, stepId: string, today: DayKey): Promise<void> {
+  const step = await findUnfinishedStep(repo, stepId, 'moved')
+  if (step.repeatingId) {
+    throw new UserError('This step repeats on a schedule. Stop repeating it from Goals to move it.')
+  }
+  const tomorrow = addDays(today, 1)
+  if (step.scheduledFor === tomorrow) return
+  await repo.moveStep(stepId, tomorrow)
 }
 
 /** Moves several unfinished steps to today. Steps that were finished or removed meanwhile are skipped. */

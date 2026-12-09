@@ -18,6 +18,7 @@ import type {
 } from './types'
 import { UserError } from '../domain/actions'
 import { MAX_REACTIONS_PER_DAY, REPORT_HIDE_THRESHOLD } from '../domain/moderation'
+import { ALL_WEEKDAYS, normalizeDaysOfWeek } from '../domain/repeatSchedule'
 import { dayKeyFor, type DayKey } from '../lib/time'
 
 export const LOCAL_STORAGE_KEY = 'motivate-me:v1'
@@ -118,6 +119,11 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
             targetDay: g.targetDay ?? null,
             completedAt: g.completedAt ?? null,
           }))
+          // Repeating steps saved before flexible schedules existed repeat every day.
+          parsed.repeating = (parsed.repeating ?? []).map((r) => {
+            const days = normalizeDaysOfWeek(r.daysOfWeek)
+            return { ...r, daysOfWeek: days.length > 0 ? days : [...ALL_WEEKDAYS] }
+          })
           return parsed
         }
       }
@@ -317,9 +323,16 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
       return load().repeating ?? []
     },
 
-    async createRepeatingStep(goalId, text) {
+    async createRepeatingStep(goalId, text, daysOfWeek = [...ALL_WEEKDAYS]) {
       return update((state) => {
-        const template: RepeatingStep = { id: randomId(), goalId, text, createdAt: nowIso() }
+        const cleanDays = normalizeDaysOfWeek(daysOfWeek)
+        const template: RepeatingStep = {
+          id: randomId(),
+          goalId,
+          text,
+          daysOfWeek: cleanDays.length > 0 ? cleanDays : [...ALL_WEEKDAYS],
+          createdAt: nowIso(),
+        }
         state.repeating = [...(state.repeating ?? []), template]
         return template
       })

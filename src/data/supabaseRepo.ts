@@ -21,6 +21,7 @@ import type {
   AppSettings,
 } from './types'
 import { DEFAULT_SETTINGS } from './types'
+import { ALL_WEEKDAYS, normalizeDaysOfWeek } from '../domain/repeatSchedule'
 import type { DayKey } from '../lib/time'
 import { UserError } from '../domain/actions'
 
@@ -264,10 +265,16 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
       return rows.map(mapRepeatingStep)
     },
 
-    async createRepeatingStep(goalId, text) {
+    async createRepeatingStep(goalId, text, daysOfWeek = [...ALL_WEEKDAYS]) {
+      const cleanDays = normalizeDaysOfWeek(daysOfWeek)
       const row = await run<Row>(
         from('repeating_steps')
-          .insert({ user_id: userId, goal_id: goalId, text })
+          .insert({
+            user_id: userId,
+            goal_id: goalId,
+            text,
+            days_of_week: cleanDays.length > 0 ? cleanDays : [...ALL_WEEKDAYS],
+          })
           .select()
           .single(),
       )
@@ -530,10 +537,12 @@ function mapFeedbackItem(row: Row): FeedbackItem {
 }
 
 function mapRepeatingStep(row: Row): RepeatingStep {
+  const days = normalizeDaysOfWeek(Array.isArray(row.days_of_week) ? (row.days_of_week as number[]) : undefined)
   return {
     id: String(row.id),
     goalId: String(row.goal_id),
     text: String(row.text),
+    daysOfWeek: days.length > 0 ? days : [...ALL_WEEKDAYS],
     createdAt: String(row.created_at),
   }
 }

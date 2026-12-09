@@ -498,13 +498,13 @@ describe('App (local mode smoke test)', () => {
       await repo.addRepeatedStep(template, TODAY)
 
       await openGoals()
-      expect(container.textContent).toContain('Repeats every day')
+      expect(container.textContent).toContain('Repeating steps')
       // A day's copy of a repeating step has no edit or delete actions.
       expect(container.querySelector('button[aria-label="Delete: Drink water"]')).toBeNull()
 
       await click(buttonByLabel(container, 'Stop repeating: Drink water'))
       expect(await repo.listRepeatingSteps()).toHaveLength(0)
-      expect(container.textContent).not.toContain('Repeats every day')
+      expect(container.textContent).not.toContain('Repeating steps')
       // The copy is now an ordinary step that can be removed.
       expect(container.querySelector('button[aria-label="Delete: Drink water"]')).not.toBeNull()
     })

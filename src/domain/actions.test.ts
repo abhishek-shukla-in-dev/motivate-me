@@ -27,6 +27,7 @@ import {
   sendFeedback,
   requestNewBoost,
   skipOnboarding,
+  snoozeStepToTomorrow,
   startFirstWin,
   syncBadges,
   syncRepeatingSteps,
@@ -498,6 +499,49 @@ describe('repeating steps', () => {
     expect(await freshRepo().listRepeatingSteps()).toEqual([])
     await addRepeatingStep(freshRepo(), goal.id, 'New habit', TODAY)
     expect(await freshRepo().listRepeatingSteps()).toHaveLength(1)
+  })
+
+  it('only materializes a repeating step on its scheduled weekdays', async () => {
+    const repo = freshRepo()
+    const goal = await repo.createGoal('Work')
+    // 2026-12-06 is Sunday (7); Weekdays are Mon..Fri (1..5).
+    await addRepeatingStep(repo, goal.id, 'Plan standup', '2026-12-06', [1, 2, 3, 4, 5])
+    expect(await repo.listSteps()).toHaveLength(0)
+
+    // Still skipped on Saturday 2026-12-12, materialized on Monday 2026-12-07.
+    await syncRepeatingSteps(repo, '2026-12-12')
+    expect(await repo.listSteps()).toHaveLength(0)
+
+    await syncRepeatingSteps(repo, '2026-12-07')
+    const steps = await repo.listSteps()
+    expect(steps).toHaveLength(1)
+    expect(steps[0].scheduledFor).toBe('2026-12-07')
+  })
+
+  it('refuses a repeating step with no weekdays chosen', async () => {
+    const repo = freshRepo()
+    const goal = await repo.createGoal('Work')
+    await expect(addRepeatingStep(repo, goal.id, 'Empty', TODAY, [])).rejects.toBeInstanceOf(UserError)
+  })
+
+  it('snoozes an unfinished step to tomorrow and refuses finished steps', async () => {
+    const repo = freshRepo()
+    const goal = await repo.createGoal('Home')
+    const step = await addTinyStep(repo, goal.id, 'Tidy desk', '2026-12-07')
+
+    await snoozeStepToTomorrow(repo, step.id, '2026-12-07')
+    expect((await repo.listSteps())[0].scheduledFor).toBe('2026-12-08')
+
+    // Calling again when already scheduled for tomorrow is a no-op.
+    await snoozeStepToTomorrow(repo, step.id, '2026-12-07')
+    expect((await repo.listSteps())[0].scheduledFor).toBe('2026-12-08')
+
+    await repo.completeStep(step.id)
+    await expect(snoozeStepToTomorrow(repo, step.id, '2026-12-07')).rejects.toBeInstanceOf(UserError)
+
+    await addRepeatingStep(repo, goal.id, 'Daily stretch', '2026-12-07')
+    const repeated = (await repo.listSteps()).find((s) => s.repeatingId)!
+    await expect(snoozeStepToTomorrow(repo, repeated.id, '2026-12-07')).rejects.toBeInstanceOf(UserError)
   })
 })
 

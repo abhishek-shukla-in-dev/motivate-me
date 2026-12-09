@@ -1,6 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import type { Goal } from '../data/types'
 import { STEP_TEMPLATES, TINY_STEP_MINUTES } from '../data/stepTemplates'
+import {
+  ALL_WEEKDAYS,
+  sameDays,
+  WEEKDAY_FULL,
+  WEEKDAY_SHORT,
+  WEEKDAYS_ONLY,
+  WEEKENDS_ONLY,
+} from '../domain/repeatSchedule'
+import type { Weekday } from '../lib/time'
 import { buttonPrimary, buttonSecondary, inputClass } from './ui'
 
 interface AddStepFormProps {
@@ -8,10 +17,16 @@ interface AddStepFormProps {
   /** When set, the step is added to this goal and no goal picker is shown. */
   fixedGoalId?: string
   /** Resolves true when the step was added, false when it failed (the parent shows the error). */
-  onAdd: (goalId: string, text: string, repeat: boolean) => Promise<boolean>
+  onAdd: (goalId: string, text: string, repeat: boolean, daysOfWeek?: Weekday[]) => Promise<boolean>
   /** When set, the form offers AI step ideas for the chosen goal. */
   onSuggest?: (goalTitle: string) => Promise<string[]>
 }
+
+const PRESETS: ReadonlyArray<{ label: string; days: readonly Weekday[] }> = [
+  { label: 'Every day', days: ALL_WEEKDAYS },
+  { label: 'Weekdays', days: WEEKDAYS_ONLY },
+  { label: 'Weekends', days: WEEKENDS_ONLY },
+]
 
 export function AddStepForm({ goals, fixedGoalId, onAdd, onSuggest }: AddStepFormProps) {
   // Only the user's explicit pick is stored. The goal actually used is derived,
@@ -21,11 +36,22 @@ export function AddStepForm({ goals, fixedGoalId, onAdd, onSuggest }: AddStepFor
   const goalTitle = goals.find((g) => g.id === goalId)?.title ?? ''
   const [text, setText] = useState('')
   const [repeat, setRepeat] = useState(false)
+  const [days, setDays] = useState<Weekday[]>([...ALL_WEEKDAYS])
   const [submitting, setSubmitting] = useState(false)
   // Ideas remember which goal they were made for, so switching goals hides them.
   const [ideas, setIdeas] = useState<{ goalTitle: string; steps: string[] } | null>(null)
   const [loadingIdeas, setLoadingIdeas] = useState(false)
   const [ideaError, setIdeaError] = useState<string | null>(null)
+
+  function toggleDay(day: Weekday) {
+    setDays((prev) => {
+      if (prev.includes(day)) {
+        if (prev.length === 1) return prev
+        return prev.filter((d) => d !== day)
+      }
+      return [...prev, day].sort((a, b) => a - b)
+    })
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -33,9 +59,11 @@ export function AddStepForm({ goals, fixedGoalId, onAdd, onSuggest }: AddStepFor
     setSubmitting(true)
     try {
       // Keep what the user typed if adding failed, so they can retry.
-      if (await onAdd(goalId, text, repeat)) {
+      const ok = repeat ? await onAdd(goalId, text, true, days) : await onAdd(goalId, text, false)
+      if (ok) {
         setText('')
         setRepeat(false)
+        setDays([...ALL_WEEKDAYS])
       }
     } finally {
       setSubmitting(false)
@@ -111,8 +139,54 @@ export function AddStepForm({ goals, fixedGoalId, onAdd, onSuggest }: AddStepFor
           onChange={(e) => setRepeat(e.target.checked)}
           className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-600"
         />
-        Repeat every day
+        Repeat on a schedule
       </label>
+
+      {repeat && (
+        <div role="group" aria-label="Repeat schedule" className="space-y-2 rounded-xl bg-slate-50 p-3">
+          <div className="flex flex-wrap gap-1.5">
+            {PRESETS.map((preset) => {
+              const active = sameDays(days, preset.days)
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setDays([...preset.days])}
+                  className={`rounded-full px-2.5 py-1 text-xs font-medium ring-1 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                    active
+                      ? 'bg-indigo-600 text-white ring-indigo-600'
+                      : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-100'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              )
+            })}
+          </div>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Days of week">
+            {ALL_WEEKDAYS.map((day) => {
+              const on = days.includes(day)
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={WEEKDAY_FULL[day]}
+                  onClick={() => toggleDay(day)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium ring-1 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                    on
+                      ? 'bg-indigo-600 text-white ring-indigo-600'
+                      : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-100'
+                  }`}
+                >
+                  {WEEKDAY_SHORT[day]}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {onSuggest && (
         <div className="space-y-2">

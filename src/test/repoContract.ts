@@ -146,8 +146,10 @@ export function describeRepoContract(name: string, makeRepo: () => Promise<Repo>
 
     it('adds a repeating step once per day, and forgets it when it is deleted', async () => {
       const goal = await repo.createGoal('Repeat goal')
-      const template = await repo.createRepeatingStep(goal.id, 'Stretch')
-      expect((await repo.listRepeatingSteps()).some((t) => t.id === template.id)).toBe(true)
+      const template = await repo.createRepeatingStep(goal.id, 'Stretch', [1, 3, 5])
+      const templates = await repo.listRepeatingSteps()
+      const saved = templates.find((t) => t.id === template.id)
+      expect(saved?.daysOfWeek).toEqual([1, 3, 5])
 
       await repo.addRepeatedStep(template, day)
       await repo.addRepeatedStep(template, day)

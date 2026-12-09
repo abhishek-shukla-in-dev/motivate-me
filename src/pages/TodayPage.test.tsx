@@ -290,6 +290,43 @@ describe('TodayPage', () => {
       expect(view.text()).toContain('Walk more · Repeats daily')
     })
 
+    it('adds a step that comes back on chosen weekdays', async () => {
+      const { repo } = await withOneStep()
+      const view = await open(repo)
+
+      await view.type(view.get('#step-text'), 'Stretch')
+      await view.click(view.get('input[type="checkbox"]'))
+      await view.click(view.button('Weekdays'))
+      await view.submit(view.get('form[aria-label="Add a tiny step"]'))
+
+      expect(view.messages).toEqual(['Step added. Repeats: Weekdays.'])
+      expect((await repo.listRepeatingSteps())[0].daysOfWeek).toEqual([1, 2, 3, 4, 5])
+    })
+
+    it('snoozes a step to tomorrow and lets Undo bring it back', async () => {
+      const { repo, step } = await withOneStep()
+      const view = await open(repo)
+
+      await view.click(view.get(`button[aria-label="Move to tomorrow: ${step.text}"]`))
+      expect(view.messages).toEqual(['Moved to tomorrow.'])
+      expect(view.text()).not.toContain(step.text)
+      expect((await repo.listSteps())[0].scheduledFor).toBe('2026-12-10')
+
+      await view.act(() => view.undos[0].run())
+      await view.settle()
+      expect(view.messages.at(-1)).toBe('Moved back to today.')
+      expect((await repo.listSteps())[0].scheduledFor).toBe(TODAY)
+    })
+
+    it('shows a message if snoozing or undoing a snooze fails', async () => {
+      const { repo, step } = await withOneStep()
+      const failOnce = broken(repo, { moveStep: () => Promise.reject(new Error('offline')) })
+      const view = await open(failOnce)
+
+      await view.click(view.get(`button[aria-label="Move to tomorrow: ${step.text}"]`))
+      expect(view.messages).toEqual([GENERIC])
+    })
+
     it('keeps what was typed and says what is wrong when the step is too long', async () => {
       const { repo } = await withOneStep()
       const view = await open(repo)

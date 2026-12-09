@@ -18,6 +18,7 @@ import {
   restoreRemovedStep,
   requestNewBoost,
   skipOnboarding,
+  snoozeStepToTomorrow,
   startFirstWin,
   syncRepeatingSteps,
   toggleFavoriteBoost,
@@ -26,9 +27,10 @@ import { carryOverSteps } from '../domain/carryOver'
 import { FirstRunCard } from '../components/FirstRunCard'
 import type { StarterGoal } from '../data/starterGoals'
 import { BADGE_INFO } from '../domain/progress'
+import { ALL_WEEKDAYS, formatRepeatSchedule } from '../domain/repeatSchedule'
 import { streakStatus } from '../domain/streaks'
 import { friendlyError } from '../lib/errors'
-import { daysBetween } from '../lib/time'
+import { daysBetween, type Weekday } from '../lib/time'
 import { hideGuide, isGuideHidden } from '../lib/guideDismissal'
 import { WeeklyRecapCard } from '../components/WeeklyRecapCard'
 import { shareElementAsImage } from '../lib/shareImage'
@@ -173,16 +175,47 @@ export function TodayPage() {
     }
   }
 
-  async function handleAddStep(goalId: string, text: string, repeat: boolean): Promise<boolean> {
+  async function handleAddStep(
+    goalId: string,
+    text: string,
+    repeat: boolean,
+    daysOfWeek?: Weekday[],
+  ): Promise<boolean> {
     try {
-      if (repeat) await addRepeatingStep(repo, goalId, text, today)
+      if (repeat) await addRepeatingStep(repo, goalId, text, today, daysOfWeek)
       else await addTinyStep(repo, goalId, text, today)
       reload()
-      notify(repeat ? 'Step added. It will come back every day.' : 'Step added for today.')
+      const schedule = formatRepeatSchedule(daysOfWeek ?? ALL_WEEKDAYS)
+      const repeatMessage =
+        schedule === 'Every day'
+          ? 'Step added. It will come back every day.'
+          : `Step added. Repeats: ${schedule}.`
+      notify(repeat ? repeatMessage : 'Step added for today.')
       return true
     } catch (error) {
       notify(friendlyError(error))
       return false
+    }
+  }
+
+  async function handleSnooze(stepId: string) {
+    try {
+      await snoozeStepToTomorrow(repo, stepId, today)
+      reload()
+      notify('Moved to tomorrow.', {
+        label: 'Undo',
+        run: async () => {
+          try {
+            await moveStepToToday(repo, stepId, today)
+            reload()
+            notify('Moved back to today.')
+          } catch (error) {
+            notify(friendlyError(error))
+          }
+        },
+      })
+    } catch (error) {
+      notify(friendlyError(error))
     }
   }
 
@@ -316,14 +349,26 @@ export function TodayPage() {
               {step.completedAt ? (
                 <span className="shrink-0 text-sm font-medium text-emerald-700">Done</span>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => handleComplete(step.id)}
-                  className={buttonPrimary}
-                  aria-label={`Mark done: ${step.text}`}
-                >
-                  Done
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  {!step.repeatingId && (
+                    <button
+                      type="button"
+                      onClick={() => handleSnooze(step.id)}
+                      className={`${buttonSecondary} px-3 py-1.5 text-xs`}
+                      aria-label={`Move to tomorrow: ${step.text}`}
+                    >
+                      Tomorrow
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleComplete(step.id)}
+                    className={buttonPrimary}
+                    aria-label={`Mark done: ${step.text}`}
+                  >
+                    Done
+                  </button>
+                </div>
               )}
             </li>
           ))}

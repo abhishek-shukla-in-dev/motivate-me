@@ -20,12 +20,13 @@ import {
 } from '../domain/actions'
 import { describeTarget } from '../domain/goalTarget'
 import { BADGE_INFO } from '../domain/progress'
+import { ALL_WEEKDAYS, formatRepeatSchedule } from '../domain/repeatSchedule'
 import { friendlyError } from '../lib/errors'
 import { askForGoalIdeas } from '../lib/goalIdeas'
 import { suggestIdeas } from '../lib/stepIdeas'
 import { useLoader } from '../lib/useLoader'
 import type { BadgeKey, Goal, TinyStep } from '../data/types'
-import { dayKeyFor, formatDay } from '../lib/time'
+import { dayKeyFor, formatDay, type Weekday } from '../lib/time'
 
 /** The day a goal was finished, as the person saw it: "Dec 7". */
 function finishedOn(completedAt: string | null, timezone: string): string {
@@ -116,12 +117,17 @@ export function GoalsPage() {
     })
   }
 
-  function handleAddStep(goalId: string, text: string, repeat: boolean) {
+  function handleAddStep(goalId: string, text: string, repeat: boolean, daysOfWeek?: Weekday[]) {
+    const schedule = formatRepeatSchedule(daysOfWeek ?? ALL_WEEKDAYS)
+    const repeatMessage =
+      schedule === 'Every day'
+        ? 'Step added. It will come back every day.'
+        : `Step added. Repeats: ${schedule}.`
     return attempt(async () => {
-      if (repeat) await addRepeatingStep(repo, goalId, text, today)
+      if (repeat) await addRepeatingStep(repo, goalId, text, today, daysOfWeek)
       else await addTinyStep(repo, goalId, text, today)
       await refreshProfile()
-    }, repeat ? 'Step added. It will come back every day.' : 'Step added for today.')
+    }, repeat ? repeatMessage : 'Step added for today.')
   }
 
   return (
@@ -252,14 +258,17 @@ export function GoalsPage() {
 
             {goalRepeats.length > 0 && (
               <div className="space-y-2">
-                <h3 className="text-sm font-medium text-slate-800">Repeats every day</h3>
+                <h3 className="text-sm font-medium text-slate-800">Repeating steps</h3>
                 <ul className="space-y-2">
                   {goalRepeats.map((habit) => (
                     <li
                       key={habit.id}
                       className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-sm"
                     >
-                      <span className="min-w-0 text-slate-800">{habit.text}</span>
+                      <span className="min-w-0 text-slate-800">
+                        {habit.text}{' '}
+                        <span className="text-xs text-slate-600">· {formatRepeatSchedule(habit.daysOfWeek)}</span>
+                      </span>
                       <button
                         type="button"
                         onClick={() =>

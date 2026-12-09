@@ -199,7 +199,7 @@ describe('GoalsPage', () => {
       expect(view.text()).toContain('0 of 1 steps done')
     })
 
-    it('adds a step that comes back every day, and shows it under "Repeats every day"', async () => {
+    it('adds a step that comes back every day, and shows it under "Repeating steps"', async () => {
       const repo = newRepo()
       await repo.createGoal('Write')
       const view = await open(repo)
@@ -210,8 +210,24 @@ describe('GoalsPage', () => {
 
       expect(view.messages).toEqual(['Step added. It will come back every day.'])
       expect(await repo.listRepeatingSteps()).toHaveLength(1)
-      expect(view.text()).toContain('Repeats every day')
+      expect(view.text()).toContain('Repeating steps')
+      expect(view.text()).toContain('Every day')
       expect(view.text()).toContain('Repeats daily')
+    })
+
+    it('adds a weekday-only repeating step and shows its schedule', async () => {
+      const repo = newRepo()
+      await repo.createGoal('Write')
+      const view = await open(repo)
+
+      await view.type(view.get('#step-text'), 'Standup prep')
+      await view.click(view.get('input[type="checkbox"]'))
+      await view.click(view.button('Weekdays'))
+      await view.submit(view.get('form[aria-label="Add a tiny step"]'))
+
+      expect(view.messages).toEqual(['Step added. Repeats: Weekdays.'])
+      expect((await repo.listRepeatingSteps())[0].daysOfWeek).toEqual([1, 2, 3, 4, 5])
+      expect(view.text()).toContain('Weekdays')
     })
 
     it('stops a repeating step', async () => {

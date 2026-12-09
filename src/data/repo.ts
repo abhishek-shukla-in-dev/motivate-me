@@ -1,4 +1,4 @@
-import type { DayKey } from '../lib/time'
+import type { DayKey, Weekday } from '../lib/time'
 import type { OwnerApi } from './owner'
 import type {
   Badge,
@@ -63,7 +63,7 @@ export interface Repo {
   deleteStep(id: string): Promise<void>
 
   listRepeatingSteps(): Promise<RepeatingStep[]>
-  createRepeatingStep(goalId: string, text: string): Promise<RepeatingStep>
+  createRepeatingStep(goalId: string, text: string, daysOfWeek?: Weekday[]): Promise<RepeatingStep>
   /** Stops repeating. Existing copies stay as ordinary steps. */
   deleteRepeatingStep(id: string): Promise<void>
   /** Creates the repeating step's copy for `day`. Does nothing if it already exists. */

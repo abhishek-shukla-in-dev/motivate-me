@@ -110,4 +110,16 @@ describe('local repo with older saved data', () => {
     await repo.updateProfile({ boostThemes: ['focus'] })
     expect((await repo.getProfile()).boostThemes).toEqual(['focus'])
   })
+
+  it('gives a repeating step saved before weekday schedules existed all seven days', async () => {
+    const repo = createLocalRepo('legacy', 'UTC')
+    const goal = await repo.createGoal('Move')
+    await repo.createRepeatingStep(goal.id, 'Stretch')
+    const state = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY)!)
+    delete state.repeating[0].daysOfWeek
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state))
+
+    const [habit] = await repo.listRepeatingSteps()
+    expect(habit.daysOfWeek).toEqual([1, 2, 3, 4, 5, 6, 7])
+  })
 })
