@@ -28,7 +28,7 @@ import type { StarterGoal } from '../data/starterGoals'
 import { BADGE_INFO } from '../domain/progress'
 import { streakStatus } from '../domain/streaks'
 import { friendlyError } from '../lib/errors'
-import { daysBetween, isMonday } from '../lib/time'
+import { daysBetween } from '../lib/time'
 import { hideGuide, isGuideHidden } from '../lib/guideDismissal'
 import { WeeklyRecapCard } from '../components/WeeklyRecapCard'
 import { shareElementAsImage } from '../lib/shareImage'
@@ -215,7 +215,7 @@ export function TodayPage() {
 
   return (
     <>
-      {isMonday(today) && <WeeklyRecapCard />}
+      <WeeklyRecapCard />
 
       {showCard && (
         <FirstRunCard

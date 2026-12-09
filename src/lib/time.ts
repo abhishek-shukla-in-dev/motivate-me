@@ -48,7 +48,21 @@ export function detectTimezone(): string {
   return tz && isValidTimezone(tz) ? tz : 'UTC'
 }
 
+/** ISO weekday: 1 = Monday through 7 = Sunday. */
+export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7
+
+/** Returns the ISO weekday (1 = Monday .. 7 = Sunday) for a calendar day. */
+export function isoWeekday(day: DayKey): Weekday {
+  const utcDay = new Date(`${day}T00:00:00Z`).getUTCDay()
+  return (utcDay === 0 ? 7 : utcDay) as Weekday
+}
+
+/** Returns the Monday starting the ISO week that contains `day`. */
+export function weekStartMonday(day: DayKey): DayKey {
+  return addDays(day, -(isoWeekday(day) - 1))
+}
+
 /** True when the calendar day falls on a Monday. The day key is already in the user's timezone. */
 export function isMonday(day: DayKey): boolean {
-  return new Date(`${day}T00:00:00Z`).getUTCDay() === 1
+  return isoWeekday(day) === 1
 }

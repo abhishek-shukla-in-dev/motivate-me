@@ -1,9 +1,10 @@
 import type { DayKey } from './time'
 
 /*
- * The Monday recap card can be dismissed for its week. The Monday's day key is
- * stored in this browser only. Storage can be unavailable, so every call degrades
- * to "not dismissed", which is the safe direction to fail.
+ * The weekly recap card shows on a person's first visit of the week and can be
+ * dismissed for that week. The week's Monday day key is stored in this browser
+ * only. Storage can be unavailable, so every call degrades to "not dismissed",
+ * which is the safe direction to fail.
  */
 
 const KEY = 'motivate-me:recap-card-dismissed'

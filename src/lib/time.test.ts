@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { addDays, dayKeyFor, daysBetween, detectTimezone, isMonday, isValidTimezone } from './time'
+import { addDays, dayKeyFor, daysBetween, detectTimezone, isMonday, isoWeekday, isValidTimezone, weekStartMonday } from './time'
 
 describe('dayKeyFor', () => {
   it('uses the timezone, not UTC, to decide the calendar day', () => {
@@ -26,6 +26,21 @@ describe('isValidTimezone', () => {
   it('accepts IANA names and rejects garbage', () => {
     expect(isValidTimezone('Asia/Kolkata')).toBe(true)
     expect(isValidTimezone('Not/AZone')).toBe(false)
+  })
+})
+
+describe('isoWeekday and weekStartMonday', () => {
+  it('maps Monday to 1 and Sunday to 7', () => {
+    expect(isoWeekday('2026-12-07')).toBe(1) // Monday
+    expect(isoWeekday('2026-12-09')).toBe(3) // Wednesday
+    expect(isoWeekday('2026-12-13')).toBe(7) // Sunday
+  })
+
+  it('finds the Monday starting the week, including across year boundaries', () => {
+    expect(weekStartMonday('2026-12-07')).toBe('2026-12-07')
+    expect(weekStartMonday('2026-12-09')).toBe('2026-12-07')
+    expect(weekStartMonday('2026-12-13')).toBe('2026-12-07')
+    expect(weekStartMonday('2027-01-01')).toBe('2026-12-28')
   })
 })
 

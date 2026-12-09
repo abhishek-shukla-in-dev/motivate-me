@@ -504,16 +504,20 @@ describe('TodayPage', () => {
       expect(view.text()).toContain('2 freezes left')
     })
 
-    it('shows the weekly recap on Mondays when there was activity, and not on other days', async () => {
+    it('shows the weekly recap on the first visit of the week (any day) until dismissed', async () => {
       const { repo, goal } = await withOneStep()
-      const step = await addTinyStep(repo, goal.id, 'Last week', '2026-12-03')
+      const step = await addTinyStep(repo, goal.id, 'Last week', '2026-12-06')
       await repo.completeStep(step.id)
 
-      const monday = await open(repo, { today: '2026-12-07' })
-      expect(monday.text()).toContain('Your last 7 days')
-      monday.unmount()
+      // Wednesday (non-Monday): still shows on first visit of the week.
+      const wed = await open(repo, { today: TODAY })
+      expect(wed.text()).toContain('Your last 7 days')
+      await wed.click(wed.button('Dismiss'))
+      expect(wed.text()).not.toContain('Your last 7 days')
+      wed.unmount()
 
-      page = await mountPage(<TodayPage />, { repo, fresh: false, today: TODAY })
+      // Still hidden on Thursday of the same week.
+      page = await mountPage(<TodayPage />, { repo, fresh: false, today: '2026-12-10' })
       expect(page.text()).not.toContain('Your last 7 days')
     })
   })

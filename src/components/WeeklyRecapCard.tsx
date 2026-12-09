@@ -2,18 +2,23 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../app/appContext'
 import { buildWeeklyRecap, recapHeadline } from '../domain/recap'
-import { friendlyError } from '../lib/errors'
 import { dismissRecapCard, isRecapCardDismissed } from '../lib/recapCardDismissal'
+import { weekStartMonday } from '../lib/time'
 import { useLoader } from '../lib/useLoader'
 import { buttonSecondary, cardClass } from './ui'
 
 /**
- * Shown on Today on Mondays: the last seven days at a glance, with a link to the full
- * recap. Hidden when there was no activity, and after the person dismisses it for the week.
+ * Shown on Today on a person's first visit of the week: the last seven days at a glance,
+ * with a link to the full recap. Hidden when there was no activity, and after the person
+ * dismisses it for the week.
  */
 export function WeeklyRecapCard() {
-  const { repo, today, profile, notify } = useApp()
-  const [dismissed, setDismissed] = useState(() => isRecapCardDismissed(today))
+  const { repo, today, profile } = useApp()
+  const weekStart = weekStartMonday(today)
+  const [dismissedWeek, setDismissedWeek] = useState<string | null>(() =>
+    isRecapCardDismissed(weekStart) ? weekStart : null,
+  )
+  const dismissed = dismissedWeek === weekStart || isRecapCardDismissed(weekStart)
 
   const { data: recap } = useLoader(
     async () => {
@@ -35,7 +40,8 @@ export function WeeklyRecapCard() {
       })
     },
     [repo, today, profile.timezone],
-    (error) => notify(friendlyError(error)),
+    // Optional summary card: if loading fails, TodayPage already reports the error.
+    () => {},
   )
 
   if (dismissed || !recap || recap.activeDays === 0) return null
@@ -61,8 +67,8 @@ export function WeeklyRecapCard() {
         <button
           type="button"
           onClick={() => {
-            dismissRecapCard(today)
-            setDismissed(true)
+            dismissRecapCard(weekStart)
+            setDismissedWeek(weekStart)
           }}
           className={buttonSecondary}
         >
