@@ -4,6 +4,8 @@ import type {
   Badge,
   BadgeKey,
   Boost,
+  BuddyInvite,
+  BuddyStatus,
   CheerNote,
   ReactionKind,
   Challenge,
@@ -92,6 +94,13 @@ export interface Repo {
   toggleReaction(noteId: string, kind: ReactionKind): Promise<boolean>
   /** Which reactions the signed-in person has on the given notes. Nobody else's are ever visible. */
   listMyReactions(noteIds: string[]): Promise<Array<{ noteId: string; kind: ReactionKind }>>
+
+  /** Opt-in 1:1 accountability buddy. Local mode stays unpaired. */
+  getMyBuddy(today: DayKey): Promise<BuddyStatus | null>
+  createBuddyInvite(): Promise<BuddyInvite>
+  acceptBuddyInvite(code: string): Promise<void>
+  sendBuddyCheer(today: DayKey): Promise<void>
+  unpairBuddy(): Promise<void>
 
   trackEvent(name: string, props?: EventProps): Promise<void>
   deleteAccount(): Promise<void>

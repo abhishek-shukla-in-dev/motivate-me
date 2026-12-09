@@ -559,6 +559,52 @@ describe('TodayPage', () => {
     })
   })
 
+  describe('accountability buddy on Today', () => {
+    it('shows the paired buddy status and lets the user send one cheer per day', async () => {
+      const { repo } = await withOneStep()
+      let cheered = false
+      const withBuddy = broken(repo, {
+        getMyBuddy: async () => ({
+          buddyName: 'Sam',
+          doneToday: true,
+          activeDaysLast7: 5,
+          cheeredByMeToday: cheered,
+          cheeredMeToday: true,
+          pairedAt: '2026-12-01T00:00:00Z',
+        }),
+        sendBuddyCheer: async () => {
+          cheered = true
+        },
+      })
+      const view = await open(withBuddy)
+      expect(view.text()).toContain('Buddy: Sam')
+      expect(view.text()).toContain('Finished a step today')
+      expect(view.text()).toContain('Sam cheered you today.')
+
+      await view.click(view.button('Send cheer'))
+      expect(view.messages).toEqual(['Cheer sent.'])
+      expect((view.button('Cheered today') as HTMLButtonElement).disabled).toBe(true)
+    })
+
+    it('reports when sending a buddy cheer fails', async () => {
+      const { repo } = await withOneStep()
+      const withBuddy = broken(repo, {
+        getMyBuddy: async () => ({
+          buddyName: 'Sam',
+          doneToday: false,
+          activeDaysLast7: 2,
+          cheeredByMeToday: false,
+          cheeredMeToday: false,
+          pairedAt: '2026-12-01T00:00:00Z',
+        }),
+        sendBuddyCheer: () => Promise.reject(new Error('offline')),
+      })
+      const view = await open(withBuddy)
+      await view.click(view.button('Send cheer'))
+      expect(view.messages).toEqual([GENERIC])
+    })
+  })
+
   describe('when the page cannot load', () => {
     it('says something went wrong, and keeps the loading message instead of a blank page', async () => {
       const { repo } = await withOneStep()

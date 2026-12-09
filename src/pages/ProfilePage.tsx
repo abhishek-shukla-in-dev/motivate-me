@@ -2,8 +2,9 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/authContext'
 import { useApp } from '../app/appContext'
+import { ConfirmButton } from '../components/ConfirmButton'
 import { buttonDanger, buttonPrimary, buttonSecondary, cardClass, inputClass } from '../components/ui'
-import type { Badge, BadgeKey } from '../data/types'
+import type { Badge, BadgeKey, BuddyInvite, BuddyStatus } from '../data/types'
 import { boostThemes, MAX_BOOST_THEMES } from '../domain/boost'
 import { saveBoostThemes } from '../domain/actions'
 import { BADGE_INFO, levelProgress } from '../domain/progress'
@@ -12,11 +13,15 @@ import { loadReminderSettings, saveReminderSettings, type ReminderSettings } fro
 import { detectTimezone } from '../lib/time'
 
 export function ProfilePage() {
-  const { repo, profile, refreshProfile, notify } = useApp()
+  const { repo, profile, today, refreshProfile, notify } = useApp()
   const { mode, signOut } = useAuth()
   const [name, setName] = useState(profile.displayName)
   const [badges, setBadges] = useState<Badge[]>([])
   const [themes, setThemes] = useState<string[]>([])
+  const [buddy, setBuddy] = useState<BuddyStatus | null>(null)
+  const [invite, setInvite] = useState<BuddyInvite | null>(null)
+  const [joinCode, setJoinCode] = useState('')
+  const [buddyBusy, setBuddyBusy] = useState(false)
   const [reminder, setReminder] = useState<ReminderSettings>(() => loadReminderSettings())
   const [permission, setPermission] = useState<string>(
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
@@ -25,7 +30,8 @@ export function ProfilePage() {
   useEffect(() => {
     repo.listBadges().then(setBadges).catch((error: unknown) => notify(friendlyError(error)))
     repo.listBoosts().then((boosts) => setThemes(boostThemes(boosts))).catch((error: unknown) => notify(friendlyError(error)))
-  }, [repo, notify])
+    repo.getMyBuddy(today).then(setBuddy).catch(() => {})
+  }, [repo, today, notify])
 
   const earned = new Set<BadgeKey>(badges.map((b) => b.key))
   const { level, nextLevelXp, percent } = levelProgress(profile.xp)
@@ -96,6 +102,51 @@ export function ProfilePage() {
       }
     } catch (error) {
       notify(friendlyError(error))
+    }
+  }
+
+  async function handleCreateInvite() {
+    setBuddyBusy(true)
+    try {
+      const created = await repo.createBuddyInvite()
+      setInvite(created)
+      notify('Invite code ready. Share it with one friend.')
+    } catch (error) {
+      notify(friendlyError(error))
+    } finally {
+      setBuddyBusy(false)
+    }
+  }
+
+  async function handleAcceptInvite(event: FormEvent) {
+    event.preventDefault()
+    const clean = joinCode.trim()
+    if (!clean) return
+    setBuddyBusy(true)
+    try {
+      await repo.acceptBuddyInvite(clean)
+      setJoinCode('')
+      setInvite(null)
+      setBuddy(await repo.getMyBuddy(today))
+      notify('Paired with your accountability buddy.')
+    } catch (error) {
+      notify(friendlyError(error))
+    } finally {
+      setBuddyBusy(false)
+    }
+  }
+
+  async function handleUnpair() {
+    setBuddyBusy(true)
+    try {
+      await repo.unpairBuddy()
+      setBuddy(null)
+      setInvite(null)
+      notify('Accountability buddy unpaired.')
+    } catch (error) {
+      notify(friendlyError(error))
+    } finally {
+      setBuddyBusy(false)
     }
   }
 
@@ -207,6 +258,67 @@ export function ProfilePage() {
           </ul>
         </section>
       )}
+
+      <section aria-labelledby="buddy-heading" className={`${cardClass} space-y-3`}>
+        <h2 id="buddy-heading" className="text-lg font-semibold text-slate-900">
+          Accountability buddy
+        </h2>
+        <p className="text-sm text-slate-600">
+          Pair 1:1 with one friend. You only see each other&apos;s name, whether a step was finished today,
+          days active this week, and a one-tap cheer. Never goals, steps, or notes.
+        </p>
+
+        {buddy ? (
+          <div className="space-y-3 rounded-xl bg-slate-50 p-3">
+            <div>
+              <p className="font-medium text-slate-900">Paired with {buddy.buddyName}</p>
+              <p className="text-xs text-slate-600">
+                {buddy.doneToday ? 'Finished a step today' : 'No step finished yet today'} ·{' '}
+                {buddy.activeDaysLast7} of 7 days active
+              </p>
+            </div>
+            <ConfirmButton label="Unpair buddy" confirmLabel="Yes, unpair" onConfirm={handleUnpair} disabled={buddyBusy} />
+          </div>
+        ) : mode === 'local' ? (
+          <p className="text-xs text-slate-500">Sign in to pair with an accountability buddy.</p>
+        ) : (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={buddyBusy}
+                onClick={() => void handleCreateInvite()}
+                className={buttonSecondary}
+              >
+                {invite ? 'Generate a new code' : 'Create invite code'}
+              </button>
+              {invite && (
+                <p className="rounded-xl bg-indigo-50 px-3 py-2 text-sm text-indigo-950">
+                  Your code: <code className="font-mono font-semibold tracking-wider">{invite.code}</code>{' '}
+                  <span className="text-xs text-indigo-800">(valid for 48 hours)</span>
+                </p>
+              )}
+            </div>
+
+            <form onSubmit={handleAcceptInvite} className="flex flex-col gap-2 sm:flex-row">
+              <label className="sr-only" htmlFor="buddy-code">
+                Friend&apos;s invite code
+              </label>
+              <input
+                id="buddy-code"
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value)}
+                placeholder="Enter a friend's 8-character code"
+                maxLength={12}
+                className={inputClass}
+              />
+              <button type="submit" disabled={buddyBusy || !joinCode.trim()} className={buttonPrimary}>
+                Pair up
+              </button>
+            </form>
+          </div>
+        )}
+      </section>
 
       <section aria-labelledby="reminder-heading" className={`${cardClass} space-y-4`}>
         <h2 id="reminder-heading" className="text-lg font-semibold text-slate-900">

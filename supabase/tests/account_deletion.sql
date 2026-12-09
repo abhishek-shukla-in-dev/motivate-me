@@ -39,6 +39,8 @@ begin
     insert into public.analytics_events (user_id, name) values (u, 'probe');
     insert into public.ai_requests (user_id) values (u);
     insert into public.feedback (user_id, body) values (u, 'A thought');
+    insert into public.buddy_invites (code, user_id, expires_at)
+      values (upper(substr(md5(u::text), 1, 8)), u, now() + interval '1 day');
     insert into public.app_owners (user_id) values (u);
   end loop;
 

@@ -32,6 +32,14 @@ describe('PrivacyPage', () => {
     expect(text).toContain('an export of an account includes that account\'s own reactions')
   })
 
+  it('explains what an accountability buddy can and cannot see', async () => {
+    page = await mountPage(<PrivacyPage />)
+    const text = page.text()
+    expect(text).toContain('Accountability buddy.')
+    expect(text).toContain('strictly one-to-one')
+    expect(text).toContain('never see your email address, goals, step text, or notes')
+  })
+
   it('says what is sent to the AI provider for each kind of idea, and nothing more', async () => {
     page = await mountPage(<PrivacyPage />)
     const text = page.text()

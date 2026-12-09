@@ -244,6 +244,8 @@ describe('owner-admin: export', () => {
     ['cheer_notes', 'user_id'],
     ['cheer_note_reports', 'user_id'],
     ['note_reactions', 'user_id'],
+    ['buddy_invites', 'user_id'],
+    ['buddy_cheers', 'sender_id'],
     ['analytics_events', 'user_id'],
     ['ai_requests', 'user_id'],
     ['feedback', 'user_id'],
@@ -255,11 +257,17 @@ describe('owner-admin: export', () => {
     expect(response.status).toBe(200)
     const body = await bodyOf(response)
 
-    const exported = backend.queries('admin').filter((q) => q.kind === 'from' && q.name !== 'app_owners')
+    const exported = backend
+      .queries('admin')
+      .filter((q) => q.kind === 'from' && q.name !== 'app_owners' && q.name !== 'buddy_pairs')
     expect(exported.map((q) => [q.name, callArgs(q, 'eq')?.[0]])).toEqual(EXPECTED_TABLES)
     for (const query of exported) expect(hasCall(query, 'eq', [callArgs(query, 'eq')?.[0], TARGET])).toBe(true)
 
-    expect(Object.keys(body.tables as object)).toEqual(EXPECTED_TABLES.map(([table]) => table))
+    const pairQuery = backend.queries('admin').find((q) => q.kind === 'from' && q.name === 'buddy_pairs')
+    expect(pairQuery).toBeDefined()
+    expect(callArgs(pairQuery!, 'or')).toEqual([`user_a.eq.${TARGET},user_b.eq.${TARGET}`])
+
+    expect(Object.keys(body.tables as object)).toEqual([...EXPECTED_TABLES.map(([table]) => table), 'buddy_pairs'])
     expect((body.tables as Record<string, unknown[]>).goals).toEqual([{ id: 'g1', title: 'Write' }])
     expect(body.account).toEqual({ id: TARGET, email: 'target@example.com', createdAt: '2026-01-01T00:00:00Z' })
     expect(Number.isNaN(Date.parse(String(body.exportedAt)))).toBe(false)

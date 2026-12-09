@@ -42,6 +42,7 @@ begin
   insert into public.analytics_events (user_id, name) values (a, 'probe');
   insert into public.ai_requests (user_id) values (a);
   insert into public.feedback (user_id, body) values (a, 'Alice feedback');
+  insert into public.buddy_invites (code, user_id, expires_at) values ('ABCD1234', a, now() + interval '1 day');
   insert into public.app_owners (user_id) values (a);
 end $$;
 
@@ -64,7 +65,7 @@ end $$;
 do $$
 declare
   t record;
-  known_other text[] := array['profiles', 'boosts', 'challenges', 'app_settings', 'announcements', 'admin_actions'];
+  known_other text[] := array['profiles', 'boosts', 'challenges', 'app_settings', 'announcements', 'admin_actions', 'buddy_pairs', 'buddy_cheers'];
   n bigint;
 begin
   for t in

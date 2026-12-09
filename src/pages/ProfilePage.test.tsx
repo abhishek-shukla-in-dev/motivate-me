@@ -358,6 +358,67 @@ describe('ProfilePage', () => {
     })
   })
 
+  describe('accountability buddy', () => {
+    it('explains that pairing needs sign-in in local mode', async () => {
+      page = await mountPage(<ProfilePage />, { auth: { mode: 'local' } })
+      expect(page.text()).toContain('Accountability buddy')
+      expect(page.text()).toContain('Sign in to pair with an accountability buddy.')
+    })
+
+    it('lets a signed-in person create an invite code, pair with a friend, and unpair', async () => {
+      const base = newRepo()
+      let currentBuddy: Awaited<ReturnType<typeof base.getMyBuddy>> = null
+      const repo = failing(base, {
+        getMyBuddy: async () => currentBuddy,
+        createBuddyInvite: async () => ({ code: 'ABCD1234', expiresAt: '2026-12-11T00:00:00Z' }),
+        acceptBuddyInvite: async () => {
+          currentBuddy = {
+            buddyName: 'Sam',
+            doneToday: true,
+            activeDaysLast7: 4,
+            cheeredByMeToday: false,
+            cheeredMeToday: false,
+            pairedAt: '2026-12-09T00:00:00Z',
+          }
+        },
+        unpairBuddy: async () => {
+          currentBuddy = null
+        },
+      })
+
+      page = await mountPage(<ProfilePage />, { repo, fresh: false, auth: { mode: 'supabase' } })
+      await page.click(page.button('Create invite code'))
+      expect(page.text()).toContain('ABCD1234')
+      expect(page.messages.at(-1)).toContain('Invite code ready')
+
+      await page.type(page.get('#buddy-code'), 'WXYZ5678')
+      await page.submit(page.get('#buddy-code').closest('form')!)
+      expect(page.text()).toContain('Paired with Sam')
+      expect(page.text()).toContain('Finished a step today')
+
+      await page.click(page.button('Unpair buddy'))
+      await page.click(page.button('Yes, unpair'))
+      expect(page.text()).not.toContain('Paired with Sam')
+      expect(page.messages.at(-1)).toBe('Accountability buddy unpaired.')
+    })
+
+    it('shows errors when buddy actions fail', async () => {
+      const base = newRepo()
+      const repo = failing(base, {
+        getMyBuddy: () => Promise.reject(new Error('offline')),
+        createBuddyInvite: () => Promise.reject(new Error('offline')),
+        acceptBuddyInvite: () => Promise.reject(new Error('offline')),
+      })
+      page = await mountPage(<ProfilePage />, { repo, fresh: false, auth: { mode: 'supabase' } })
+      await page.click(page.button('Create invite code'))
+      expect(page.messages.at(-1)).toBe(GENERIC)
+
+      await page.type(page.get('#buddy-code'), 'BADCODE1')
+      await page.submit(page.get('#buddy-code').closest('form')!)
+      expect(page.messages.at(-1)).toBe(GENERIC)
+    })
+  })
+
   describe('signing out', () => {
     it('shows a Sign out button only for signed-in accounts, and uses it', async () => {
       const signOut = vi.fn(async () => {})

@@ -159,3 +159,19 @@ export const DEFAULT_SETTINGS: AppSettings = {
   stepIdeasEnabled: true,
   aiDailyGlobalLimit: 200,
 }
+
+/** A short-lived code someone shares with one friend to pair up. */
+export interface BuddyInvite {
+  code: string
+  expiresAt: string
+}
+
+/** What you see about your paired 1:1 accountability buddy. Never goals, steps or notes. */
+export interface BuddyStatus {
+  buddyName: string
+  doneToday: boolean
+  activeDaysLast7: number
+  cheeredByMeToday: boolean
+  cheeredMeToday: boolean
+  pairedAt: string
+}

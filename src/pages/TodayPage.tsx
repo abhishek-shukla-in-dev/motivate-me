@@ -58,14 +58,15 @@ export function TodayPage() {
     async () => {
       // Habits that repeat daily get today's copy before steps are listed.
       await syncRepeatingSteps(repo, today)
-      const [boost, pullsUsed, favoriteIds, goals, steps] = await Promise.all([
+      const [boost, pullsUsed, favoriteIds, goals, steps, buddy] = await Promise.all([
         loadTodayBoost(repo, userId, today, profile.boostThemes),
         repo.getBoostOffset(today),
         repo.listFavoriteIds(),
         repo.listGoals(),
         repo.listSteps(),
+        repo.getMyBuddy(today).catch(() => null),
       ])
-      return { boost: boost ?? null, pullsUsed, favoriteIds, goals, steps }
+      return { boost: boost ?? null, pullsUsed, favoriteIds, goals, steps, buddy }
     },
     [repo, userId, today, themesKey],
     (error) => notify(friendlyError(error)),
@@ -76,6 +77,7 @@ export function TodayPage() {
   const favorites = useMemo(() => new Set(data?.favoriteIds ?? []), [data?.favoriteIds])
   const goals = data?.goals ?? NO_GOALS
   const steps = data?.steps ?? NO_STEPS
+  const buddy = data?.buddy ?? null
 
   const finishedDays = useMemo(
     () => steps.filter((s) => s.completedAt).map((s) => s.scheduledFor),
@@ -246,6 +248,16 @@ export function TodayPage() {
     })
   }
 
+  async function handleCheerBuddy() {
+    try {
+      await repo.sendBuddyCheer(today)
+      reload()
+      notify('Cheer sent.')
+    } catch (error) {
+      notify(friendlyError(error))
+    }
+  }
+
   return (
     <>
       <WeeklyRecapCard />
@@ -295,6 +307,30 @@ export function TodayPage() {
         <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-100">
           Welcome back. Your last run was {streakInfo.previousRun} days. Finish one tiny step to start the next.
         </p>
+      )}
+
+      {buddy && (
+        <section aria-labelledby="today-buddy-heading" className={`${cardClass} flex flex-wrap items-center justify-between gap-3`}>
+          <div className="space-y-0.5">
+            <h2 id="today-buddy-heading" className="text-sm font-semibold text-slate-900">
+              Buddy: {buddy.buddyName}
+            </h2>
+            <p className="text-xs text-slate-600">
+              {buddy.doneToday ? 'Finished a step today' : 'Not yet today'} · {buddy.activeDaysLast7} of 7 days active
+            </p>
+            {buddy.cheeredMeToday && (
+              <p className="text-xs font-medium text-indigo-700">{buddy.buddyName} cheered you today.</p>
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={buddy.cheeredByMeToday}
+            onClick={() => void handleCheerBuddy()}
+            className={buddy.cheeredByMeToday ? buttonSecondary : buttonPrimary}
+          >
+            {buddy.cheeredByMeToday ? 'Cheered today' : 'Send cheer'}
+          </button>
+        </section>
       )}
 
       {boost ? (

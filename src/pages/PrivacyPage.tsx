@@ -89,6 +89,13 @@ export function PrivacyPage() {
             show counts only, but an export of an account includes that account&apos;s own reactions.
           </p>
           <p>
+            <strong>Accountability buddy.</strong> Pairing with a friend is opt-in and strictly one-to-one.
+            Your buddy sees only your display name, whether you finished a step today, how many days you were
+            active in the last seven, and whether you sent them a one-tap cheer today. They never see your
+            email address, goals, step text, or notes. Either person can unpair at any time, which removes the
+            link and cheers between you.
+          </p>
+          <p>
             We record basic product events (for example, that a step was completed) to understand which
             features help. These events are tied to your account and contain no message content.
           </p>

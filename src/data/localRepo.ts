@@ -486,6 +486,26 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
         .map(({ noteId, kind }) => ({ noteId, kind }))
     },
 
+    async getMyBuddy() {
+      return null
+    },
+
+    async createBuddyInvite() {
+      throw new UserError('Sign in to pair with an accountability buddy.')
+    },
+
+    async acceptBuddyInvite() {
+      throw new UserError('Sign in to pair with an accountability buddy.')
+    },
+
+    async sendBuddyCheer() {
+      throw new UserError('Sign in to pair with an accountability buddy.')
+    },
+
+    async unpairBuddy() {
+      throw new UserError('Sign in to pair with an accountability buddy.')
+    },
+
     async trackEvent(name, props) {
       update((state) => {
         state.events = [...state.events.slice(-499), { name, props, createdAt: nowIso() }]

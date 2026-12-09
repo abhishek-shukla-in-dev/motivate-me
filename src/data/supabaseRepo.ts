@@ -430,6 +430,55 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
       return rows.map((row) => ({ noteId: String(row.note_id), kind: row.kind as ReactionKind }))
     },
 
+    async getMyBuddy(today) {
+      const rows = await run<Row[]>(client.rpc('get_my_buddy', { p_today: today }))
+      const row = rows[0]
+      if (!row) return null
+      return {
+        buddyName: String(row.buddy_name),
+        doneToday: Boolean(row.done_today),
+        activeDaysLast7: Number(row.active_days_last_7 ?? 0),
+        cheeredByMeToday: Boolean(row.cheered_by_me_today),
+        cheeredMeToday: Boolean(row.cheered_me_today),
+        pairedAt: String(row.paired_at),
+      }
+    },
+
+    async createBuddyInvite() {
+      const { data, error } = await client.rpc('create_buddy_invite')
+      if (error) {
+        if (error.code === 'P0001' || error.code === 'P0002') throw new UserError(error.message)
+        throw new Error(error.message)
+      }
+      const row = Array.isArray(data) ? (data[0] as Row | undefined) : (data as Row | null)
+      if (!row) throw new Error('Could not create an invite code.')
+      return { code: String(row.code), expiresAt: String(row.expires_at) }
+    },
+
+    async acceptBuddyInvite(code) {
+      const { error } = await client.rpc('accept_buddy_invite', { p_code: code })
+      if (error) {
+        if (error.code === 'P0001' || error.code === 'P0002') throw new UserError(error.message)
+        throw new Error(error.message)
+      }
+    },
+
+    async sendBuddyCheer(today) {
+      const { error } = await client.rpc('send_buddy_cheer', { p_today: today })
+      if (error) {
+        if (error.code === 'P0001' || error.code === 'P0002') throw new UserError(error.message)
+        throw new Error(error.message)
+      }
+    },
+
+    async unpairBuddy() {
+      const { error } = await client.rpc('unpair_buddy')
+      if (error) {
+        if (error.code === 'P0001' || error.code === 'P0002') throw new UserError(error.message)
+        throw new Error(error.message)
+      }
+    },
+
     async trackEvent(name: string, props?: EventProps) {
       try {
         await from('analytics_events').insert({ user_id: userId, name, props: props ?? {} })

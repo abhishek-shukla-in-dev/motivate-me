@@ -688,3 +688,60 @@ describe('supabaseRepo: lists that can outgrow one response', () => {
     await expect(repo.listSteps()).rejects.toThrow('timeout')
   })
 })
+
+describe('supabaseRepo: accountability buddy', () => {
+  it('maps getMyBuddy rows and returns null when unpaired', async () => {
+    const unpaired = setup({ data: [] })
+    expect(await unpaired.repo.getMyBuddy('2026-12-09')).toBeNull()
+
+    const paired = setup({
+      data: [
+        {
+          buddy_name: 'Sam',
+          done_today: true,
+          active_days_last_7: 5,
+          cheered_by_me_today: false,
+          cheered_me_today: true,
+          paired_at: '2026-12-01T00:00:00Z',
+        },
+      ],
+    })
+    expect(await paired.repo.getMyBuddy('2026-12-09')).toEqual({
+      buddyName: 'Sam',
+      doneToday: true,
+      activeDaysLast7: 5,
+      cheeredByMeToday: false,
+      cheeredMeToday: true,
+      pairedAt: '2026-12-01T00:00:00Z',
+    })
+    expect(paired.fake.last().args).toEqual({ p_today: '2026-12-09' })
+  })
+
+  it('creates an invite, accepts a code, sends a cheer, and unpairs; turns P0001/P0002 into UserError', async () => {
+    const inv = setup({ data: [{ code: 'ABCD1234', expires_at: '2026-12-11T00:00:00Z' }] })
+    expect(await inv.repo.createBuddyInvite()).toEqual({ code: 'ABCD1234', expiresAt: '2026-12-11T00:00:00Z' })
+
+    const emptyInv = setup({ data: [] })
+    await expect(emptyInv.repo.createBuddyInvite()).rejects.toThrow('Could not create an invite code.')
+
+    const ok = setup({ data: null })
+    await ok.repo.acceptBuddyInvite('ABCD1234')
+    expect(ok.fake.last().args).toEqual({ p_code: 'ABCD1234' })
+    await ok.repo.sendBuddyCheer('2026-12-09')
+    expect(ok.fake.last().args).toEqual({ p_today: '2026-12-09' })
+    await ok.repo.unpairBuddy()
+    expect(ok.fake.last().name).toBe('unpair_buddy')
+
+    const userErr = setup({ error: { message: 'Invalid code', code: 'P0001' } })
+    await expect(userErr.repo.createBuddyInvite()).rejects.toBeInstanceOf(UserError)
+    await expect(userErr.repo.acceptBuddyInvite('BAD')).rejects.toBeInstanceOf(UserError)
+    await expect(userErr.repo.sendBuddyCheer('2026-12-09')).rejects.toBeInstanceOf(UserError)
+    await expect(userErr.repo.unpairBuddy()).rejects.toBeInstanceOf(UserError)
+
+    const sysErr = setup({ error: { message: 'boom', code: '42501' } })
+    await expect(sysErr.repo.createBuddyInvite()).rejects.toThrow('boom')
+    await expect(sysErr.repo.acceptBuddyInvite('BAD')).rejects.toThrow('boom')
+    await expect(sysErr.repo.sendBuddyCheer('2026-12-09')).rejects.toThrow('boom')
+    await expect(sysErr.repo.unpairBuddy()).rejects.toThrow('boom')
+  })
+})

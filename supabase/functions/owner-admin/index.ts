@@ -33,6 +33,8 @@ const EXPORT_TABLES: Array<{ table: string; column: string }> = [
   { table: 'cheer_notes', column: 'user_id' },
   { table: 'cheer_note_reports', column: 'user_id' },
   { table: 'note_reactions', column: 'user_id' },
+  { table: 'buddy_invites', column: 'user_id' },
+  { table: 'buddy_cheers', column: 'sender_id' },
   { table: 'analytics_events', column: 'user_id' },
   { table: 'ai_requests', column: 'user_id' },
   { table: 'feedback', column: 'user_id' },
@@ -156,9 +158,12 @@ Deno.serve(async (req) => {
     }
 
     case 'export': {
-      const reads = await Promise.all(
-        EXPORT_TABLES.map(({ table, column }) => admin.from(table).select('*').eq(column, userId)),
-      )
+      const [reads, pairRead] = await Promise.all([
+        Promise.all(
+          EXPORT_TABLES.map(({ table, column }) => admin.from(table).select('*').eq(column, userId)),
+        ),
+        admin.from('buddy_pairs').select('*').or(`user_a.eq.${userId},user_b.eq.${userId}`),
+      ])
       const tables: Record<string, unknown[]> = {}
       for (let i = 0; i < EXPORT_TABLES.length; i++) {
         const { data, error } = reads[i]
@@ -168,6 +173,11 @@ Deno.serve(async (req) => {
         }
         tables[EXPORT_TABLES[i].table] = data ?? []
       }
+      if (pairRead.error) {
+        console.error('export read failed', 'buddy_pairs', pairRead.error.message)
+        return json({ error: 'Could not export that account. Try again.' }, 500)
+      }
+      tables.buddy_pairs = pairRead.data ?? []
       await audit('export')
       return json({
         exportedAt: new Date().toISOString(),
