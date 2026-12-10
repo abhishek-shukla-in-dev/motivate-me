@@ -22,14 +22,13 @@ describe('PrivacyPage', () => {
     }
   })
 
-  it('explains that reactions are anonymous, counted, and removed with the account', async () => {
+  it('explains that reactions and starred wall notes are private/anonymous and removed with the account', async () => {
     page = await mountPage(<PrivacyPage />)
     const text = page.text()
 
-    expect(text).toContain('Reactions.')
-    expect(text).toContain('other people see only how many people reacted, never who')
+    expect(text).toContain('Reactions and favorites.')
+    expect(text).toContain('other people see only how many hearts a note has, never who reacted')
     expect(text).toContain('deleted with your account')
-    expect(text).toContain('an export of an account includes that account\'s own reactions')
   })
 
   it('explains what an accountability buddy can and cannot see', async () => {
@@ -46,7 +45,7 @@ describe('PrivacyPage', () => {
     expect(text).toContain('Notifications.')
     expect(text).toContain('up to 100 recent updates')
     expect(text).toContain('Only you can see them')
-    expect(text).toContain('an admin export of your account includes them')
+    expect(text).toContain('deleted with your account')
   })
 
   it('says what is sent to the AI provider for each kind of idea, and nothing more', async () => {
@@ -61,14 +60,15 @@ describe('PrivacyPage', () => {
     expect(text).toContain('limit it to 10 a day')
   })
 
-  it('explains sign-in data, deleting an account, and what stays in this browser', async () => {
+  it('explains sign-in data and deleting an account without MVP or local-mode disclaimers', async () => {
     page = await mountPage(<PrivacyPage />)
     const text = page.text()
 
     expect(text).toContain('Signing in.')
-    expect(text).toContain('never shown to other people')
+    expect(text).toContain('never shown to other members')
     expect(text).toContain('You can delete your account and all of your data from your Profile page at any time.')
-    expect(text).toContain('all data stays in this browser')
+    expect(text).not.toContain('summary for the MVP')
+    expect(text).not.toContain('In local mode')
   })
 
   it('describes what the admin can and cannot see', async () => {
@@ -76,8 +76,9 @@ describe('PrivacyPage', () => {
     const text = page.text()
 
     expect(text).toContain('Admin moderation.')
-    expect(text).toContain('The summary never includes goal, step or note text')
-    expect(text).toContain('shows display names and counts only, never email addresses')
+    expect(text).toContain('see all wall notes')
+    expect(text).toContain('Admin account actions.')
+    expect(text).toContain('clear its activity data')
     expect(text).toContain('The log never contains the text of notes, feedback, announcements or goals.')
   })
 })
