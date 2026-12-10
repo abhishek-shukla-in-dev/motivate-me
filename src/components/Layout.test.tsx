@@ -48,8 +48,9 @@ describe('Layout', () => {
       expect(links(view)).toEqual(['Today', 'Goals', 'Challenges', 'Recap', 'Wall', 'Favorites', 'Profile'])
       expect(view.get('a[href="#main"]').textContent).toBe('Skip to content')
       expect(view.get('main#main')).not.toBeNull()
-      expect(view.get('footer a').getAttribute('href')).toBe('/privacy')
-      expect(view.get('footer a').getAttribute('target')).toBe('_blank')
+      expect(view.get('header a[href="/help"]').getAttribute('aria-label')).toBe('Help')
+      expect(view.get('footer a[href="/help"]').textContent).toBe('Help')
+      expect(view.get('footer a[href="/privacy"]').getAttribute('target')).toBe('_blank')
     })
 
     it('marks the current page, and only that one', async () => {

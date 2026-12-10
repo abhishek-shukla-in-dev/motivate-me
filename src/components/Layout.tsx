@@ -101,6 +101,33 @@ export function Layout() {
               {profile.xp} XP
             </span>
             <NotificationBell />
+            <NavLink
+              to="/help"
+              aria-label="Help"
+              title="Help"
+              className={({ isActive }) =>
+                `inline-flex h-10 w-10 items-center justify-center rounded-xl ring-1 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                  isActive
+                    ? 'bg-indigo-600 text-white ring-indigo-600 shadow-sm'
+                    : 'bg-white/80 text-slate-700 ring-slate-200 hover:bg-white hover:text-indigo-700'
+                }`
+              }
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-5 w-5"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+            </NavLink>
             {mode === 'supabase' && (
               <button
                 type="button"
@@ -151,7 +178,11 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <footer className="mx-auto max-w-2xl px-4 pb-8 text-center text-xs text-slate-500">
+      <footer className="mx-auto flex max-w-2xl items-center justify-center gap-3 px-4 pb-8 text-center text-xs text-slate-500">
+        <Link to="/help" className="underline underline-offset-2 hover:text-slate-700">
+          Help
+        </Link>
+        <span aria-hidden="true">·</span>
         <Link
           to="/privacy"
           target="_blank"
