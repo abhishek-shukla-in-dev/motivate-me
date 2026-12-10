@@ -24,11 +24,11 @@ export function ModerationSection() {
   return (
     <OwnerSection title="Wall moderation">
       <p className="text-sm text-slate-600">
-          Reported and hidden notes. Hiding takes a note off the wall. Showing it again clears its reports.
+          All wall notes. Hiding takes a note off the wall. Showing it again clears its reports.
         </p>
 
       {data === undefined && <p className="text-sm text-slate-600">Loading...</p>}
-      {data?.length === 0 && <p className="text-sm text-slate-600">No reported or hidden notes.</p>}
+      {data?.length === 0 && <p className="text-sm text-slate-600">No wall notes yet.</p>}
 
       <ul className="space-y-3">
         {data?.map((note) => (

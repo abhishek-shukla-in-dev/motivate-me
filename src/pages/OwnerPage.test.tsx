@@ -6,7 +6,6 @@ import { createLocalRepo, LOCAL_STORAGE_KEY } from '../data/localRepo'
 import type { Repo } from '../data/repo'
 import type { OwnerApi, ReportedNote } from '../data/owner'
 import type { FeedbackItem, FriendActivity } from '../data/types'
-import { addDays } from '../lib/time'
 import { OwnerPage } from './OwnerPage'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -111,18 +110,6 @@ describe('OwnerPage', () => {
     expect(container.textContent).not.toContain('Asha')
   })
 
-  it('shows each friend as a summary of counts', async () => {
-    await render(
-      repoFor(true, [
-        { displayName: 'Asha', lastActiveDay: addDays(TODAY, -1), stepsLast7: 4, daysActiveLast7: 3, xp: 70 },
-        { displayName: 'Ben', lastActiveDay: null, stepsLast7: 0, daysActiveLast7: 0, xp: 0 },
-      ]),
-    )
-    expect(container.textContent).toContain('Asha')
-    expect(container.textContent).toContain('Last active yesterday · 4 steps · 3 of 7 days · 70 XP')
-    expect(container.textContent).toContain('Last active never finished a step')
-  })
-
   it('shows feedback with the page it came from', async () => {
     await render(
       repoFor(
@@ -135,12 +122,6 @@ describe('OwnerPage', () => {
     )
     expect(container.textContent).toContain('Please add dark mode')
     expect(container.textContent).toContain('from /goals')
-  })
-
-  it('says plainly that it shows counts only, not goal, step or note text', async () => {
-    // The friends summary has no field for goal or step text, so there is nothing to show.
-    await render(repoFor(true, [{ displayName: 'Asha', lastActiveDay: TODAY, stepsLast7: 1, daysActiveLast7: 1, xp: 10 }]))
-    expect(container.textContent).toContain('It never shows goal, step or note text.')
   })
 
   it('shows a reported note and lets the owner show it again', async () => {
@@ -410,17 +391,16 @@ describe('OwnerPage', () => {
     expect(container.textContent).toContain('Changed a switch: wall_enabled is now false')
   })
 
-  it('shows each area as a folding card: Friends open, the rest closed', async () => {
-    await render(repoFor(true, [{ displayName: 'Asha', lastActiveDay: TODAY, stepsLast7: 1, daysActiveLast7: 1, xp: 10 }]))
+  it('shows each area as a folding card starting closed, without Friends this week', async () => {
+    await render(repoFor(true))
     const cards = [...container.querySelectorAll('details')]
     expect(cards.length).toBeGreaterThanOrEqual(8)
-    const open = cards.filter((card) => card.open)
-    expect(open).toHaveLength(1)
-    expect(open[0].querySelector('h2')?.textContent).toBe('Friends this week')
+    expect(cards.filter((card) => card.open)).toHaveLength(0)
+    expect(container.textContent).not.toContain('Friends this week')
     const moderation = cards.find((card) => card.querySelector('h2')?.textContent === 'Wall moderation')
     expect(moderation?.open).toBe(false)
     // Closed cards keep their content in the page, so nothing is lost by folding.
-    expect(moderation?.textContent).toContain('No reported or hidden notes.')
+    expect(moderation?.textContent).toContain('No wall notes yet.')
   })
 
   it('titles the page Admin', async () => {
