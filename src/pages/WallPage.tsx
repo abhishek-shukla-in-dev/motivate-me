@@ -141,7 +141,7 @@ export function WallPage() {
                       type="button"
                       aria-pressed={on}
                       onClick={() => handleReact(note.id, kind)}
-                      className={`rounded-full px-3 py-1 text-xs ring-1 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                      className={`rounded-full px-3 py-1 text-xs ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
                         on ? 'bg-indigo-600 text-white ring-indigo-600' : 'bg-white text-slate-800 ring-slate-300 hover:bg-slate-50'
                       }`}
                     >

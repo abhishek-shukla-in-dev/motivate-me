@@ -246,7 +246,7 @@ export function ProfilePage() {
                     aria-pressed={on}
                     disabled={full}
                     onClick={() => handleTheme(theme)}
-                    className={`rounded-full px-3 py-1 text-sm capitalize ring-1 transition disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                    className={`rounded-full px-3 py-1 text-sm capitalize ring-1 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
                       on ? 'bg-indigo-600 text-white ring-indigo-600' : 'bg-white text-slate-800 ring-slate-300 hover:bg-slate-50'
                     }`}
                   >
