@@ -6,10 +6,6 @@ export function AboutPage() {
   return (
     <div className="min-h-dvh bg-gradient-to-b from-amber-50 via-rose-50 to-indigo-100 px-4 py-10 text-slate-800">
       <main className="mx-auto max-w-2xl space-y-6">
-        <Link to="/" className="text-sm font-medium text-indigo-700 underline underline-offset-2">
-          Back to Motivate Me
-        </Link>
-
         <section className={`${cardClass} space-y-5 text-sm leading-relaxed`}>
           <div className="space-y-1">
             <h1 className="text-2xl font-semibold text-slate-900">About Motivate Me</h1>

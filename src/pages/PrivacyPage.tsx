@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import { cardClass } from '../components/ui'
 
 /** Public page. Also reachable while signed out. */
@@ -6,10 +5,6 @@ export function PrivacyPage() {
   return (
     <div className="min-h-dvh bg-gradient-to-b from-amber-50 via-rose-50 to-indigo-100 px-4 py-10 text-slate-800">
       <main className="mx-auto max-w-2xl space-y-6">
-        <Link to="/" className="text-sm font-medium text-indigo-700 underline underline-offset-2">
-          Back to Motivate Me
-        </Link>
-
         <section className={`${cardClass} space-y-4 text-sm leading-relaxed`}>
           <h1 className="text-2xl font-semibold text-slate-900">Privacy and data</h1>
           <p>

@@ -10,11 +10,11 @@ describe('PrivacyPage', () => {
     page = undefined
   })
 
-  it('links back to the app and names every kind of data we keep', async () => {
+  it('names every kind of data we keep', async () => {
     page = await mountPage(<PrivacyPage />)
 
     expect(page.get('h1').textContent).toBe('Privacy and data')
-    expect(page.get<HTMLAnchorElement>('a[href="/"]').textContent).toBe('Back to Motivate Me')
+    expect(page.text()).not.toContain('Back to Motivate Me')
 
     const text = page.text()
     for (const topic of ['boost themes you pick', 'target date', 'goals', 'tiny steps', 'challenge check-ins', 'favorites', 'badges', 'XP', 'notes you post']) {

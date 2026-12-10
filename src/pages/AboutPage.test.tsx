@@ -14,7 +14,7 @@ describe('AboutPage', () => {
     page = await mountPage(<AboutPage />)
 
     expect(page.get('h1').textContent).toBe('About Motivate Me')
-    expect(page.get<HTMLAnchorElement>('a[href="/"]').textContent).toBe('Back to Motivate Me')
+    expect(page.text()).not.toContain('Back to Motivate Me')
 
     const text = page.text()
     for (const topic of [
