@@ -7,7 +7,7 @@ A calm, privacy-first daily habit app: one daily boost, tiny five-minute steps, 
 The app runs in two modes:
 
 - **Local mode (default):** Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` unset. Everything stays in `localStorage` (`motivate-me:v1`) and no network calls are made.
-- **Supabase mode:** Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local` (gitignored). Sign-in uses Google OAuth (or admin email link). Never commit secrets or `.env.local`.
+- **Supabase mode:** Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local` (gitignored). Sign-in uses Google OAuth. Never commit secrets or `.env.local`.
 
 ```bash
 npm install

@@ -90,7 +90,6 @@ export async function mountPage(page: ReactElement, options: MountOptions = {}):
     status: 'signed_in',
     userId,
     signInWithGoogle: async () => {},
-    sendMagicLink: async () => {},
     signOut: async () => {},
     ...options.auth,
   }

@@ -1,6 +1,5 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { UserError } from '../domain/actions'
 import { resetHiddenGuides } from '../lib/guideDismissal'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { AuthContext, type AuthContextValue } from './authContext'
@@ -47,21 +46,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const sendMagicLink = useCallback(async (email: string) => {
-    if (!supabase) throw new Error('Sign-in is not configured for this build.')
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: window.location.origin },
-    })
-    if (error?.code === 'email_address_not_authorized') {
-      throw new UserError('Email links are only available to the admin. Please use "Continue with Google".')
-    }
-    if (error?.code === 'over_email_send_rate_limit') {
-      throw new UserError('Too many sign-in emails right now. Please use "Continue with Google" instead.')
-    }
-    if (error) throw new Error(error.message)
-  }, [])
-
   const signInWithGoogle = useCallback(async () => {
     if (!supabase) throw new Error('Sign-in is not configured for this build.')
     const { error } = await supabase.auth.signInWithOAuth({
@@ -88,7 +72,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         status: 'signed_in',
         userId: localUserId,
         signInWithGoogle,
-        sendMagicLink,
         signOut,
       }
     }
@@ -99,10 +82,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status,
       userId: session?.user.id ?? null,
       signInWithGoogle,
-      sendMagicLink,
       signOut,
     }
-  }, [mode, localUserId, session, sessionStatus, signInWithGoogle, sendMagicLink, signOut])
+  }, [mode, localUserId, session, sessionStatus, signInWithGoogle, signOut])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -2,7 +2,6 @@ import type { Session } from '@supabase/supabase-js'
 import { act, useContext } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { UserError } from '../domain/actions'
 import { hideGuide, isGuideHidden } from '../lib/guideDismissal'
 import { AuthProvider } from './AuthProvider'
 import { AuthContext, type AuthContextValue } from './authContext'
@@ -39,7 +38,6 @@ function fakeAuthClient(initial: { session: Session | null; error?: { code?: str
       notify = callback
       return { data: { subscription: { unsubscribe } } }
     }),
-    signInWithOtp: vi.fn(async () => ({ error: initial.error ?? null })),
     signInWithOAuth: vi.fn(async () => ({ error: initial.error ?? null })),
     signOut: vi.fn(async () => ({ error: null })),
   }
@@ -116,7 +114,6 @@ describe('AuthProvider', () => {
 
     it('says sign-in is not set up when someone tries to sign in', async () => {
       await mount()
-      await expect(current().sendMagicLink('me@example.com')).rejects.toThrow('Sign-in is not configured for this build.')
       await expect(current().signInWithGoogle()).rejects.toThrow('Sign-in is not configured for this build.')
     })
 
@@ -187,47 +184,6 @@ describe('AuthProvider', () => {
         await act(async () => fake.finishSessionLookup())
         expect(errors).not.toHaveBeenCalled()
         root = createRoot(container)
-      })
-    })
-
-    describe('email link', () => {
-      it('asks Supabase to send the link, coming back to this site', async () => {
-        const fake = useSupabase()
-        await mount()
-        await current().sendMagicLink('me@example.com')
-        expect(fake.auth.signInWithOtp).toHaveBeenCalledWith({
-          email: 'me@example.com',
-          options: { emailRedirectTo: window.location.origin },
-        })
-      })
-
-      it('explains that email links are only for the admin', async () => {
-        useSupabase({ session: null, error: { code: 'email_address_not_authorized', message: 'raw' } })
-        await mount()
-        const failure = await current().sendMagicLink('me@example.com').catch((e: unknown) => e)
-        expect(failure).toBeInstanceOf(UserError)
-        expect((failure as Error).message).toBe(
-          'Email links are only available to the admin. Please use "Continue with Google".',
-        )
-      })
-
-      it('explains the email limit has been reached', async () => {
-        useSupabase({ session: null, error: { code: 'over_email_send_rate_limit', message: 'raw' } })
-        await mount()
-        const failure = await current().sendMagicLink('me@example.com').catch((e: unknown) => e)
-        expect(failure).toBeInstanceOf(UserError)
-        expect((failure as Error).message).toBe(
-          'Too many sign-in emails right now. Please use "Continue with Google" instead.',
-        )
-      })
-
-      it('passes on any other failure as an ordinary error (it is not shown to people as is)', async () => {
-        useSupabase({ session: null, error: { code: 'unexpected_failure', message: 'Mail server down' } })
-        await mount()
-        const failure = await current().sendMagicLink('me@example.com').catch((e: unknown) => e)
-        expect(failure).toBeInstanceOf(Error)
-        expect(failure).not.toBeInstanceOf(UserError)
-        expect((failure as Error).message).toBe('Mail server down')
       })
     })
 

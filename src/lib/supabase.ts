@@ -4,7 +4,7 @@ const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
 /**
- * When both env vars are set the app uses Supabase (magic-link auth, Postgres).
+ * When both env vars are set the app uses Supabase (Google auth, Postgres).
  * Otherwise it runs in local mode with data stored in this browser only.
  */
 export const isSupabaseConfigured = Boolean(url && anonKey)

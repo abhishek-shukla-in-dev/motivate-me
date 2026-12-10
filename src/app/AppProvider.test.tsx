@@ -89,7 +89,6 @@ describe('AppProvider', () => {
       status: 'signed_in',
       userId: 'provider-test',
       signInWithGoogle: async () => {},
-      sendMagicLink: async () => {},
       signOut: async () => {},
       ...auth,
     }

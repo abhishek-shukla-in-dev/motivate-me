@@ -18,11 +18,10 @@ export function PrivacyPage() {
             notes you post to the wall.
           </p>
           <p>
-            <strong>Signing in.</strong> If you continue with Google, Google shares your email address, name
-            and profile picture with our sign-in provider (Supabase) so it can create your account. If you use
-            an email link instead, only your email address is stored. The email address identifies your
-            account and is never shown to other people. Motivate Me does not show your Google name or
-            picture anywhere, and it does not ask Google for anything beyond this basic profile.
+            <strong>Signing in.</strong> When you continue with Google, Google shares your email address, name
+            and profile picture with our sign-in provider (Supabase) so it can create your account. The email
+            address identifies your account and is never shown to other people. Motivate Me does not show your
+            Google name or picture anywhere, and it does not ask Google for anything beyond this basic profile.
           </p>
           <p>
             <strong>Step ideas.</strong> When you tap &ldquo;Get step ideas&rdquo;, the title of that goal is
