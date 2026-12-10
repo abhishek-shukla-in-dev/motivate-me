@@ -14,6 +14,8 @@ test.describe('first visit', () => {
     await page.getByRole('button', { name: 'Mark done: Read one page of anything' }).click()
 
     await expect(page.getByRole('status').getByText('You earned First Step!')).toBeVisible()
+    await expect(page.getByRole('heading', { name: "You're underway" })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'join a challenge' })).toBeVisible()
     await expect(page.getByText('1/1 steps done today')).toBeVisible()
     await expect(page.getByText('1 day in a row')).toBeVisible()
 

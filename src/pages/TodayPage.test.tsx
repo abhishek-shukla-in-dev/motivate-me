@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createLocalRepo, LOCAL_STORAGE_KEY } from '../data/localRepo'
 import type { Repo } from '../data/repo'
 import { addTinyStep } from '../domain/actions'
+import { isFirstChecklistPending, markFirstChecklistPending, resetFirstChecklists } from '../lib/firstChecklist'
 import { isGuideHidden } from '../lib/guideDismissal'
 import { shareElementAsImage } from '../lib/shareImage'
 import { mountPage, type Mounted } from '../test/pageHarness'
@@ -19,6 +20,7 @@ describe('TodayPage', () => {
 
   beforeEach(() => {
     localStorage.removeItem(LOCAL_STORAGE_KEY)
+    resetFirstChecklists()
     sessionStorage.clear()
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
@@ -168,6 +170,15 @@ describe('TodayPage', () => {
 
       expect(view.messages[0]).toBe('Your first win is done. Welcome to Motivate Me! +10 XP')
       expect((await repo.getProfile()).onboardedAt).not.toBeNull()
+      expect(view.text()).toContain("You're underway")
+      expect(view.text()).toContain('Create a goal')
+      expect(view.text()).toContain('Finish one tiny step')
+      expect(view.get('a[href="/challenges"]').textContent).toBe('join a challenge')
+      expect(view.get('a[href="/help"]').textContent).toBe('See the guide')
+
+      await view.click(view.button('Got it'))
+      expect(view.text()).not.toContain("You're underway")
+      expect(isFirstChecklistPending('page-test')).toBe(false)
     })
 
     it('says something went wrong when the step cannot be saved, and awards nothing', async () => {
@@ -425,6 +436,26 @@ describe('TodayPage', () => {
       expect(view.refreshes.profile).toBe(1)
       expect(isGuideHidden('page-test')).toBe(true)
       expect(view.text()).not.toContain('Start with one small win')
+      expect(view.text()).not.toContain("You're underway")
+    })
+
+    it('hides the checklist once a challenge or a buddy is in place', async () => {
+      const repo = newRepo()
+      await repo.completeOnboarding()
+      const goal = await repo.createGoal('Walk more')
+      const step = await addTinyStep(repo, goal.id, 'Put on your shoes', TODAY)
+      await repo.completeStep(step.id)
+      const [challenge] = await repo.listChallenges()
+      await repo.enroll(challenge.id, TODAY, {
+        durationDays: challenge.durationDays,
+        xpReward: challenge.xpReward,
+      })
+      markFirstChecklistPending('page-test')
+
+      const view = await open(repo)
+
+      expect(view.text()).not.toContain("You're underway")
+      expect(isFirstChecklistPending('page-test')).toBe(true)
     })
 
     it('says something went wrong when the first run cannot be skipped', async () => {

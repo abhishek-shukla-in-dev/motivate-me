@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { resetFirstChecklists } from '../lib/firstChecklist'
 import { resetHiddenGuides } from '../lib/guideDismissal'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { AuthContext, type AuthContextValue } from './authContext'
@@ -60,8 +61,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signOut = useCallback(async () => {
-    // The starting guide comes back at the next login.
+    // The starting guide and the first-step checklist come back at the next login.
     resetHiddenGuides()
+    resetFirstChecklists()
     if (supabase) await supabase.auth.signOut()
   }, [])
 

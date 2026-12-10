@@ -23,6 +23,7 @@ import {
 } from '../domain/actions'
 import { DAILY_BOOST_COUNT, pickDailyBoosts } from '../domain/boost'
 import { carryOverSteps } from '../domain/carryOver'
+import { FirstChecklist } from '../components/FirstChecklist'
 import { FirstRunCard } from '../components/FirstRunCard'
 import type { StarterGoal } from '../data/starterGoals'
 import { BADGE_INFO } from '../domain/progress'
@@ -36,6 +37,7 @@ import { ALL_WEEKDAYS, formatRepeatSchedule } from '../domain/repeatSchedule'
 import { streakStatus } from '../domain/streaks'
 import { friendlyError } from '../lib/errors'
 import { daysBetween, type Weekday } from '../lib/time'
+import { dismissFirstChecklist, isFirstChecklistPending, markFirstChecklistPending } from '../lib/firstChecklist'
 import { hideGuide, isGuideHidden } from '../lib/guideDismissal'
 import { WeeklyRecapCard } from '../components/WeeklyRecapCard'
 import { useLoader } from '../lib/useLoader'
@@ -53,6 +55,7 @@ export function TodayPage() {
   // onboarded user reopens it from the status row.
   const [showStarterIdeas, setShowStarterIdeas] = useState(false)
   const [guideHidden, setGuideHidden] = useState(() => isGuideHidden(userId))
+  const [checklistOn, setChecklistOn] = useState(() => isFirstChecklistPending(userId))
   const inFirstRun = !profile.onboardedAt
   const [movingLeftovers, setMovingLeftovers] = useState(false)
 
@@ -62,15 +65,16 @@ export function TodayPage() {
     async () => {
       // Habits that repeat daily get today's copy before steps are listed.
       await syncRepeatingSteps(repo, today)
-      const [allBoosts, favoriteIds, goals, steps, buddy] = await Promise.all([
+      const [allBoosts, favoriteIds, goals, steps, buddy, enrollments] = await Promise.all([
         repo.listBoosts(),
         repo.listFavoriteIds(),
         repo.listGoals(),
         repo.listSteps(),
         repo.getMyBuddy(today).catch(() => null),
+        repo.listEnrollments().catch(() => []),
       ])
       const dailyBoosts = pickDailyBoosts(allBoosts, userId, today, DAILY_BOOST_COUNT, profile.boostThemes)
-      return { dailyBoosts, favoriteIds, goals, steps, buddy }
+      return { dailyBoosts, favoriteIds, goals, steps, buddy, enrollments }
     },
     [repo, userId, today, themesKey],
     (error) => notify(friendlyError(error)),
@@ -104,6 +108,8 @@ export function TodayPage() {
   const hasSteps = steps.some((s) => goalTitle.has(s.goalId))
   const needsGuide = data !== null && (!hasGoals || !hasSteps)
   const showCard = inFirstRun || showStarterIdeas || (needsGuide && !guideHidden)
+  const tookOptionalNextStep = (data?.enrollments.length ?? 0) > 0 || buddy !== null
+  const showChecklist = checklistOn && !showCard && !tookOptionalNextStep
   const leftovers = useMemo(
     () => carryOverSteps(steps, new Set(goals.map((g) => g.id)), today),
     [steps, goals, today],
@@ -135,6 +141,10 @@ export function TodayPage() {
       const earned = await completeTinyStep(repo, stepId, today)
       reload()
       await refreshProfile()
+      if (firstWin) {
+        markFirstChecklistPending(userId)
+        setChecklistOn(true)
+      }
       notify(firstWin ? 'Your first win is done. Welcome to Motivate Me! +10 XP' : 'Nice work. +10 XP')
       void pushNotification(stepCompletedNotification(stepText))
       celebrate(earned)
@@ -255,6 +265,17 @@ export function TodayPage() {
   return (
     <>
       <WeeklyRecapCard />
+
+      {showChecklist && (
+        <FirstChecklist
+          hasGoal={hasGoals}
+          hasFinishedStep={finishedDays.length > 0}
+          onDismiss={() => {
+            dismissFirstChecklist(userId)
+            setChecklistOn(false)
+          }}
+        />
+      )}
 
       {showCard && (
         <FirstRunCard
