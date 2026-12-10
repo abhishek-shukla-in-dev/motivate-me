@@ -52,8 +52,8 @@ export function PrivacyPage() {
           <p>
             <strong>Admin account actions.</strong> The admin&apos;s Accounts table shows each account&apos;s display
             name, email address, join date, last sign-in, and XP. From that table, the admin can block an account,
-            unblock it, clear its activity data (resetting goals, steps, notes, and XP while keeping the account), or
-            permanently delete it. Blocking stops new sign-ins and hides that account&apos;s wall notes; a session
+unblock it, clear its activity data (resetting goals, steps, notes, favorites, notifications, XP, and buddy
+              pairing while keeping the account), or permanently delete it. Blocking stops new sign-ins and hides that account&apos;s wall notes; a session
             already open can continue for up to about an hour before it stops working. Deleting an account removes the
             same data as deleting it yourself, as described below.
           </p>

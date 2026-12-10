@@ -30,7 +30,7 @@ export function AccountsSection() {
     <OwnerSection title="Accounts">
       <p className="text-sm text-slate-600">
         Blocking stops sign-ins and hides wall notes. Deleting removes the account and data for good. Clear data
-        resets goals, steps, notes, and XP while keeping the account.
+        resets goals, steps, notes, favorites, notifications, XP, and buddy pairing while keeping the account.
       </p>
 
       {data === undefined && <p className="text-sm text-slate-600">Loading...</p>}
