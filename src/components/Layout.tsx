@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useApp } from '../app/appContext'
 import { useAuth } from '../auth/authContext'
 import { dismissAnnouncement, loadDismissedAnnouncements } from '../lib/announcements'
 import type { Announcement } from '../data/types'
 import { NotificationBell } from './NotificationBell'
-import { buttonSecondary } from './ui'
 
 const NAV_ITEMS = [
   { to: '/', label: 'Today' },
@@ -19,8 +18,7 @@ const NAV_ITEMS = [
 
 export function Layout() {
   const { mode, signOut } = useAuth()
-  const { repo } = useApp()
-  const location = useLocation()
+  const { repo, profile } = useApp()
   const [isOwner, setIsOwner] = useState(false)
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
   const [dismissed, setDismissed] = useState<Set<number>>(() => loadDismissedAnnouncements())
@@ -96,13 +94,35 @@ export function Layout() {
             <p className="text-xs font-medium text-indigo-700">Tiny steps. Real progress.</p>
           </div>
           <div className="flex items-center gap-2">
+            <span
+              className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800 ring-1 ring-indigo-200"
+              aria-label={`${profile.xp} XP`}
+            >
+              {profile.xp} XP
+            </span>
             <NotificationBell />
-            <Link to="/feedback" state={{ from: location.pathname }} className={buttonSecondary}>
-              Feedback
-            </Link>
             {mode === 'supabase' && (
-              <button type="button" onClick={() => void signOut()} className={buttonSecondary}>
-                Sign out
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                aria-label="Sign out"
+                title="Sign out"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 text-slate-700 ring-1 ring-slate-200 transition hover:bg-white hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.8}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-5 w-5"
+                >
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
               </button>
             )}
           </div>
@@ -132,9 +152,14 @@ export function Layout() {
       </main>
 
       <footer className="mx-auto max-w-2xl px-4 pb-8 text-center text-xs text-slate-500">
-        <NavLink to="/privacy" className="underline underline-offset-2 hover:text-slate-700">
+        <Link
+          to="/privacy"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2 hover:text-slate-700"
+        >
           Privacy and data
-        </NavLink>
+        </Link>
       </footer>
     </div>
   )

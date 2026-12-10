@@ -2,11 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createLocalRepo, LOCAL_STORAGE_KEY } from '../data/localRepo'
 import type { Repo } from '../data/repo'
 import type { Badge, Challenge, Checkin, Enrollment, Goal, TinyStep } from '../data/types'
-import { shareElementAsImage } from '../lib/shareImage'
 import { mountPage, type Mounted } from '../test/pageHarness'
 import { RecapPage } from './RecapPage'
-
-vi.mock('../lib/shareImage', () => ({ shareElementAsImage: vi.fn() }))
 
 const TODAY = '2026-12-07'
 const GENERIC = 'Something went wrong. Please try again.'
@@ -45,7 +42,6 @@ describe('RecapPage', () => {
 
   beforeEach(() => {
     localStorage.removeItem(LOCAL_STORAGE_KEY)
-    vi.mocked(shareElementAsImage).mockReset()
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
@@ -268,36 +264,6 @@ describe('RecapPage', () => {
 
     it('says something went wrong when the goals cannot be read', async () => {
       const view = await open({}, { listArchivedGoals: () => Promise.reject(new Error('offline')) })
-      expect(view.messages).toEqual([GENERIC])
-    })
-  })
-
-  describe('sharing', () => {
-    it('shares the card as an image under a clear name', async () => {
-      vi.mocked(shareElementAsImage).mockResolvedValue('shared')
-      const view = await open({ steps: [step('a', '2026-12-07')] })
-
-      await view.click(view.button('Share as image'))
-
-      expect(shareElementAsImage).toHaveBeenCalledTimes(1)
-      const [element, filename, title] = vi.mocked(shareElementAsImage).mock.calls[0]
-      expect((element as HTMLElement).textContent).toContain('Weekly recap')
-      expect(filename).toBe('weekly-recap.png')
-      expect(title).toBe('My week with Motivate Me')
-      expect(view.messages).toEqual([])
-    })
-
-    it('says when the image was saved as a download', async () => {
-      vi.mocked(shareElementAsImage).mockResolvedValue('downloaded')
-      const view = await open()
-      await view.click(view.button('Share as image'))
-      expect(view.messages).toEqual(['Image saved to your downloads.'])
-    })
-
-    it('says something went wrong when the image cannot be made', async () => {
-      vi.mocked(shareElementAsImage).mockRejectedValue(new Error('canvas failed'))
-      const view = await open()
-      await view.click(view.button('Share as image'))
       expect(view.messages).toEqual([GENERIC])
     })
   })

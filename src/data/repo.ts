@@ -41,6 +41,8 @@ export interface Repo {
   listBoosts(): Promise<Boost[]>
   listFavoriteIds(): Promise<string[]>
   toggleFavorite(boostId: string): Promise<boolean>
+  listFavoriteNoteIds(): Promise<string[]>
+  toggleFavoriteNote(noteId: string): Promise<boolean>
   getBoostOffset(day: DayKey): Promise<number>
   bumpBoostOffset(day: DayKey): Promise<number>
 

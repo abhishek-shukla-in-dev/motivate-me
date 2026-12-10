@@ -156,66 +156,88 @@ describe('WallPage', () => {
   })
 
   describe('reactions', () => {
-    const reactionButton = (view: Mounted, label: string, index = 0) =>
+    const heartButton = (view: Mounted, index = 0) =>
       [...view.container.querySelectorAll<HTMLButtonElement>('li [role="group"] button')].filter((b) =>
-        (b.textContent ?? '').startsWith(label),
+        (b.getAttribute('aria-label') ?? '').toLowerCase().includes('heart'),
       )[index]
 
-    it('offers Heart, Strong and Thanks on every note, none pressed, with no counts yet', async () => {
+    const starButton = (view: Mounted, index = 0) =>
+      [...view.container.querySelectorAll<HTMLButtonElement>('li [role="group"] button')].filter((b) =>
+        (b.getAttribute('aria-label') ?? '').toLowerCase().includes('favorites'),
+      )[index]
+
+    it('offers Heart and Star icon buttons on every note, none pressed, with no counts yet', async () => {
       const view = await open()
       const notes = view.container.querySelectorAll('ul > li')
       expect(notes.length).toBeGreaterThan(0)
       for (const note of notes) {
         const buttons = [...note.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="Reactions"] button')]
-        expect(buttons.map((b) => b.textContent)).toEqual(['Heart', 'Strong', 'Thanks'])
+        expect(buttons).toHaveLength(2)
+        expect(buttons[0].getAttribute('aria-label')).toBe('Heart this note')
+        expect(buttons[1].getAttribute('aria-label')).toBe('Save to favorites')
         expect(buttons.every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true)
         expect(note.textContent).not.toMatch(/\d$/)
       }
     })
 
-    it('reacts, shows the count and the pressed state, and takes it back with a second press', async () => {
+    it('hearts a note, shows the count and the pressed state, and takes it back with a second press', async () => {
       const view = await open()
 
-      await view.click(reactionButton(view, 'Heart'))
-      expect(reactionButton(view, 'Heart').getAttribute('aria-pressed')).toBe('true')
-      expect(reactionButton(view, 'Heart').textContent).toBe('Heart 1')
-      expect(reactionButton(view, 'Strong').getAttribute('aria-pressed')).toBe('false')
+      await view.click(heartButton(view))
+      expect(heartButton(view).getAttribute('aria-pressed')).toBe('true')
+      expect(heartButton(view).textContent).toBe('1')
       expect(view.messages).toEqual([])
 
-      await view.click(reactionButton(view, 'Heart'))
-      expect(reactionButton(view, 'Heart').textContent).toBe('Heart')
-      expect(reactionButton(view, 'Heart').getAttribute('aria-pressed')).toBe('false')
+      await view.click(heartButton(view))
+      expect(heartButton(view).textContent).toBe('')
+      expect(heartButton(view).getAttribute('aria-pressed')).toBe('false')
+    })
+
+    it('stars and unstars a note as a favorite', async () => {
+      const repo = newRepo()
+      const [first] = await repo.listCheerNotes()
+      const view = await open(repo)
+
+      await view.click(starButton(view))
+      expect(starButton(view).getAttribute('aria-pressed')).toBe('true')
+      expect(await repo.listFavoriteNoteIds()).toEqual([first.id])
+      expect(view.messages).toContain('Saved to favorites.')
+
+      await view.click(starButton(view))
+      expect(starButton(view).getAttribute('aria-pressed')).toBe('false')
+      expect(await repo.listFavoriteNoteIds()).toEqual([])
+      expect(view.messages).toContain('Removed from favorites.')
     })
 
     it('keeps each note\'s reactions to itself', async () => {
       const view = await open()
-      await view.click(reactionButton(view, 'Thanks', 1))
-      expect(reactionButton(view, 'Thanks', 0).getAttribute('aria-pressed')).toBe('false')
-      expect(reactionButton(view, 'Thanks', 1).getAttribute('aria-pressed')).toBe('true')
-      expect(reactionButton(view, 'Thanks', 2).getAttribute('aria-pressed')).toBe('false')
+      await view.click(heartButton(view, 1))
+      expect(heartButton(view, 0).getAttribute('aria-pressed')).toBe('false')
+      expect(heartButton(view, 1).getAttribute('aria-pressed')).toBe('true')
+      expect(heartButton(view, 2).getAttribute('aria-pressed')).toBe('false')
     })
 
     it('shows reactions that were already there when the wall opens', async () => {
       const repo = newRepo()
       const [note] = await repo.listCheerNotes()
-      await repo.toggleReaction(note.id, 'strong')
+      await repo.toggleReaction(note.id, 'heart')
       const view = await open(repo)
-      expect(reactionButton(view, 'Strong').textContent).toBe('Strong 1')
-      expect(reactionButton(view, 'Strong').getAttribute('aria-pressed')).toBe('true')
+      expect(heartButton(view).textContent).toBe('1')
+      expect(heartButton(view).getAttribute('aria-pressed')).toBe('true')
     })
 
     it('tells the person when the daily limit is reached, in the database\'s words', async () => {
       const limit = new UserError('You have reacted a lot today. Come back tomorrow.')
       const view = await open(broken(newRepo(), { toggleReaction: () => Promise.reject(limit) }))
-      await view.click(reactionButton(view, 'Heart'))
+      await view.click(heartButton(view))
       expect(view.messages).toEqual(['You have reacted a lot today. Come back tomorrow.'])
     })
 
     it('says something went wrong when a reaction cannot be saved, and leaves it unpressed', async () => {
       const view = await open(broken(newRepo(), { toggleReaction: () => Promise.reject(new Error('offline')) }))
-      await view.click(reactionButton(view, 'Heart'))
+      await view.click(heartButton(view))
       expect(view.messages).toEqual([GENERIC])
-      expect(reactionButton(view, 'Heart').getAttribute('aria-pressed')).toBe('false')
+      expect(heartButton(view).getAttribute('aria-pressed')).toBe('false')
     })
 
     it('says something went wrong when the person\'s own reactions cannot be read', async () => {

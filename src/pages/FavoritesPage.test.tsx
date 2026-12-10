@@ -23,7 +23,7 @@ describe('FavoritesPage', () => {
 
   it('explains how to fill the page while there are no favorites', async () => {
     page = await mountPage(<FavoritesPage />, { repo, fresh: false })
-    expect(page.text()).toContain('Save a Daily Boost you love and it will show up here.')
+    expect(page.text()).toContain('Save a Daily Boost or Wall note you love and it will show up here.')
     expect(page.hasButton('Remove')).toBe(false)
   })
 
@@ -63,7 +63,20 @@ describe('FavoritesPage', () => {
 
     await page.click(page.button('Remove'))
 
-    expect(page.text()).toContain('Save a Daily Boost you love')
+    expect(page.text()).toContain('Save a Daily Boost or Wall note you love')
+  })
+
+  it('lists starred wall notes and lets the person remove them', async () => {
+    const [note] = await repo.listCheerNotes()
+    await repo.toggleFavoriteNote(note.id)
+    page = await mountPage(<FavoritesPage />, { repo, fresh: false })
+
+    expect(page.text()).toContain('Wall notes')
+    expect(page.text()).toContain(note.body)
+
+    await page.click(page.button('Remove'))
+    expect(await repo.listFavoriteNoteIds()).toEqual([])
+    expect(page.text()).toContain('Save a Daily Boost or Wall note you love')
   })
 
   it('keeps the favorite and says so when removing fails', async () => {
@@ -88,6 +101,6 @@ describe('FavoritesPage', () => {
     page = await mountPage(<FavoritesPage />, { repo: broken, fresh: false })
 
     expect(page.messages).toEqual(['Favorites are resting.'])
-    expect(page.text()).toContain('Save a Daily Boost you love')
+    expect(page.text()).toContain('Save a Daily Boost or Wall note you love')
   })
 })

@@ -38,6 +38,8 @@ interface StoredNote {
 interface LocalState {
   profile: Profile
   favorites: string[]
+  /** Added after the first release, so older saved states do not have it. */
+  favoriteNotes?: string[]
   boostOffsets: Record<DayKey, number>
   goals: Goal[]
   steps: TinyStep[]
@@ -197,6 +199,19 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
         state.favorites = exists
           ? state.favorites.filter((id) => id !== boostId)
           : [...state.favorites, boostId]
+        return !exists
+      })
+    },
+
+    async listFavoriteNoteIds() {
+      return load().favoriteNotes ?? []
+    },
+
+    async toggleFavoriteNote(noteId) {
+      return update((state) => {
+        const list = state.favoriteNotes ?? []
+        const exists = list.includes(noteId)
+        state.favoriteNotes = exists ? list.filter((id) => id !== noteId) : [...list, noteId]
         return !exists
       })
     },

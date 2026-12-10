@@ -25,7 +25,7 @@ test.describe('accessibility scans (WCAG 2.0 and 2.1, A and AA)', () => {
     await expectNoViolations(page)
   })
 
-  test('every page, with some content on it', async ({ page }) => {
+  test('every page, with some content on it', async ({ page, context }) => {
     await openApp(page)
     await skipGuide(page)
     await createGoal(page, 'Learn to cook')
@@ -60,12 +60,16 @@ test.describe('accessibility scans (WCAG 2.0 and 2.1, A and AA)', () => {
     await page.getByRole('list', { name: 'Boost themes' }).getByRole('button').first().click()
     await expectNoViolations(page)
 
-    await page.getByRole('link', { name: 'Feedback' }).click()
+    await page.getByRole('link', { name: 'Send Feedback' }).click()
     await expectNoViolations(page)
 
-    await page.getByRole('link', { name: 'Privacy and data' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Privacy and data' })).toBeVisible()
-    await expectNoViolations(page)
+    const [privacyPage] = await Promise.all([
+      context.waitForEvent('page'),
+      page.getByRole('link', { name: 'Privacy and data' }).click(),
+    ])
+    await privacyPage.waitForLoadState()
+    await expect(privacyPage.getByRole('heading', { level: 1, name: 'Privacy and data' })).toBeVisible()
+    await expectNoViolations(privacyPage)
   })
 
   test('goal lists with archived and completed goals', async ({ page }) => {

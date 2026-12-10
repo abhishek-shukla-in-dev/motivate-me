@@ -83,17 +83,20 @@ export function GoalIdeas({ activeTitles, onPick, onAskAi }: GoalIdeasProps) {
         </ul>
       )}
 
-      {remaining > 0 && (
-        <button type="button" onClick={() => setShown((count) => count + PAGE_SIZE)} className={buttonSecondary}>
-          Show {Math.min(PAGE_SIZE, remaining)} more
-        </button>
-      )}
-
-      {onAskAi && (
+      {(remaining > 0 || onAskAi) && (
         <div className="space-y-2">
-          <button type="button" onClick={askForMore} disabled={asking} className={buttonSecondary}>
-            {asking ? 'Thinking...' : 'Ideas for me'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {remaining > 0 && (
+              <button type="button" onClick={() => setShown((count) => count + PAGE_SIZE)} className={buttonSecondary}>
+                Show More
+              </button>
+            )}
+            {onAskAi && (
+              <button type="button" onClick={askForMore} disabled={asking} className={buttonSecondary}>
+                {asking ? 'Thinking...' : 'Ideas for me'}
+              </button>
+            )}
+          </div>
           {askError && (
             <p role="status" className="text-xs text-rose-700">
               {askError}

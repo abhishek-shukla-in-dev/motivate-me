@@ -557,8 +557,15 @@ describe('App (local mode smoke test)', () => {
         root.render(<App />)
       })
       await flush()
+      const profileLink = container.querySelector<HTMLAnchorElement>('nav a[href="/profile"]')
+      expect(profileLink).not.toBeNull()
+      await act(async () => {
+        profileLink!.click()
+      })
+      await flush()
       const link = container.querySelector<HTMLAnchorElement>('a[href="/feedback"]')
       expect(link).not.toBeNull()
+      expect(link!.textContent).toBe('Send Feedback')
       await act(async () => {
         link!.click()
       })

@@ -1,12 +1,10 @@
-import { useRef } from 'react'
 import { useApp } from '../app/appContext'
 import { ActivityHeatmap } from '../components/ActivityHeatmap'
-import { buttonSecondary, cardClass } from '../components/ui'
+import { cardClass } from '../components/ui'
 import { buildHistory, HISTORY_WEEKS } from '../domain/history'
 import { BADGE_INFO } from '../domain/progress'
 import { buildWeeklyRecap, recapHeadline, type WeeklyRecap } from '../domain/recap'
 import { friendlyError } from '../lib/errors'
-import { shareElementAsImage } from '../lib/shareImage'
 import { useLoader } from '../lib/useLoader'
 import { formatDay } from '../lib/time'
 
@@ -40,7 +38,6 @@ function ComparisonLine({ recap }: { recap: WeeklyRecap }) {
 
 export function RecapPage() {
   const { repo, today, profile, notify } = useApp()
-  const cardRef = useRef<HTMLDivElement>(null)
 
   const { data } = useLoader(
     async () => {
@@ -70,16 +67,6 @@ export function RecapPage() {
     (error) => notify(friendlyError(error)),
   )
 
-  async function handleShare() {
-    if (!cardRef.current) return
-    try {
-      const outcome = await shareElementAsImage(cardRef.current, 'weekly-recap.png', 'My week with Motivate Me')
-      if (outcome === 'downloaded') notify('Image saved to your downloads.')
-    } catch (error) {
-      notify(friendlyError(error))
-    }
-  }
-
   if (!data) {
     return <p className={cardClass}>Putting your week together...</p>
   }
@@ -97,10 +84,7 @@ export function RecapPage() {
           </p>
         </div>
 
-        <div
-          ref={cardRef}
-          className="space-y-5 rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 p-7 text-white shadow-lg"
-        >
+        <div className="space-y-5 rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 p-7 text-white shadow-lg">
           <p className="text-xs font-semibold uppercase tracking-widest text-indigo-200">Weekly recap</p>
           <p className="text-xl font-semibold leading-snug sm:text-2xl">{recapHeadline(recap)}</p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -112,11 +96,6 @@ export function RecapPage() {
           <p className="text-xs text-indigo-200">Motivate Me</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={handleShare} className={buttonSecondary}>
-            Share as image
-          </button>
-        </div>
         <ComparisonLine recap={recap} />
       </section>
 

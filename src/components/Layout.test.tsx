@@ -49,6 +49,7 @@ describe('Layout', () => {
       expect(view.get('a[href="#main"]').textContent).toBe('Skip to content')
       expect(view.get('main#main')).not.toBeNull()
       expect(view.get('footer a').getAttribute('href')).toBe('/privacy')
+      expect(view.get('footer a').getAttribute('target')).toBe('_blank')
     })
 
     it('marks the current page, and only that one', async () => {
@@ -65,9 +66,9 @@ describe('Layout', () => {
       ])
     })
 
-    it('links to feedback', async () => {
+    it('always shows XP in the header', async () => {
       const view = await open({}, { route: '/wall' })
-      expect(view.get('a[href="/feedback"]').textContent).toBe('Feedback')
+      expect(view.get('header').textContent).toContain('0 XP')
     })
   })
 

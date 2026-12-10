@@ -387,11 +387,16 @@ export function ProfilePage() {
         </button>
       </section>
 
-      {mode === 'supabase' && (
-        <button type="button" onClick={() => void signOut()} className={buttonPrimary}>
-          Sign out
-        </button>
-      )}
+      <div className="flex flex-wrap items-center gap-3">
+        {mode === 'supabase' && (
+          <button type="button" onClick={() => void signOut()} className={buttonPrimary}>
+            Sign out
+          </button>
+        )}
+        <Link to="/feedback" state={{ from: '/profile' }} className={buttonSecondary}>
+          Send Feedback
+        </Link>
+      </div>
     </>
   )
 }

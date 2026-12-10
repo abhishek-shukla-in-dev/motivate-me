@@ -172,6 +172,20 @@ describe('supabaseRepo: boosts and favorites', () => {
     expect(await raced.repo.toggleFavorite('b1')).toBe(true)
   })
 
+  it('lists and toggles favorite wall notes', async () => {
+    const listed = setup({ data: [{ note_id: 'n1' }, { note_id: 'n2' }] })
+    expect(await listed.repo.listFavoriteNoteIds()).toEqual(['n1', 'n2'])
+    expect(hasCall(listed.fake.last(), 'eq', ['user_id', USER])).toBe(true)
+
+    const removed = setup((q) => (q.calls.some(([m]) => m === 'delete') ? { data: null } : { data: [{ note_id: 'n1' }] }))
+    expect(await removed.repo.toggleFavoriteNote('n1')).toBe(false)
+    expect(hasCall(removed.fake.last(), 'eq', ['note_id', 'n1'])).toBe(true)
+
+    const added = setup({ data: [] })
+    expect(await added.repo.toggleFavoriteNote('n1')).toBe(true)
+    expect(callArgs(added.fake.last(), 'insert')).toEqual([{ user_id: USER, note_id: 'n1' }])
+  })
+
   it('reads the day offset, with zero when there is no row yet', async () => {
     const present = setup({ data: { offset_count: 2 } })
     expect(await present.repo.getBoostOffset('2026-12-07')).toBe(2)

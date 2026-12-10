@@ -142,6 +142,23 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
       return true
     },
 
+    async listFavoriteNoteIds() {
+      const rows = await run<Row[]>(from('note_favorites').select('note_id').eq('user_id', userId))
+      return rows.map((r) => String(r.note_id))
+    },
+
+    async toggleFavoriteNote(noteId) {
+      const existing = await run<Row[]>(
+        from('note_favorites').select('note_id').eq('user_id', userId).eq('note_id', noteId),
+      )
+      if (existing.length > 0) {
+        await run(from('note_favorites').delete().eq('user_id', userId).eq('note_id', noteId))
+        return false
+      }
+      await runIgnoringUnique(from('note_favorites').insert({ user_id: userId, note_id: noteId }))
+      return true
+    },
+
     async getBoostOffset(day) {
       return getOffset(day)
     },

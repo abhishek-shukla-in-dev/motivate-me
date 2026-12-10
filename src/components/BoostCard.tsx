@@ -24,7 +24,7 @@ export function BoostCard({
 }: BoostCardProps) {
   return (
     <section aria-labelledby="boost-heading">
-      <div className="rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 p-6 text-white shadow-lg sm:p-8">
+      <div className="flex min-h-72 flex-col justify-between rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 p-6 text-white shadow-lg sm:min-h-80 sm:p-8">
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs font-semibold uppercase tracking-widest text-indigo-200">Daily Boost</p>
           <button
@@ -51,13 +51,15 @@ export function BoostCard({
           </button>
         </div>
 
-        <p id="boost-heading" className="mt-4 text-2xl font-semibold leading-snug sm:text-3xl">
-          {boost.text}
-        </p>
-        <p className="mt-6 text-sm text-indigo-200">- {boost.author}</p>
+        <div className="my-4 flex flex-1 flex-col justify-center">
+          <p id="boost-heading" className="text-2xl font-semibold leading-snug sm:text-3xl">
+            {boost.text}
+          </p>
+          <p className="mt-4 text-sm text-indigo-200">- {boost.author}</p>
+        </div>
 
         {total > 1 && (
-          <div className="mt-6 flex items-center justify-between gap-3 border-t border-white/15 pt-4">
+          <div className="flex items-center justify-between gap-3 border-t border-white/15 pt-4">
             <button
               type="button"
               onClick={onPrev}

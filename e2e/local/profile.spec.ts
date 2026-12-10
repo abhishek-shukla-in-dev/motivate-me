@@ -33,9 +33,13 @@ test.describe('profile', () => {
     await expect(page.getByLabel('Name')).toHaveValue('Sam')
   })
 
-  test('the privacy page opens from the footer', async ({ page }) => {
+  test('the privacy page opens from the footer in a new tab', async ({ page, context }) => {
     await openApp(page)
-    await page.getByRole('link', { name: 'Privacy and data' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Privacy and data' })).toBeVisible()
+    const [privacyPage] = await Promise.all([
+      context.waitForEvent('page'),
+      page.getByRole('link', { name: 'Privacy and data' }).click(),
+    ])
+    await privacyPage.waitForLoadState()
+    await expect(privacyPage.getByRole('heading', { level: 1, name: 'Privacy and data' })).toBeVisible()
   })
 })
