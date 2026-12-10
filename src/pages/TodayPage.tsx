@@ -27,6 +27,12 @@ import { carryOverSteps } from '../domain/carryOver'
 import { FirstRunCard } from '../components/FirstRunCard'
 import type { StarterGoal } from '../data/starterGoals'
 import { BADGE_INFO } from '../domain/progress'
+import {
+  badgeEarnedNotification,
+  goalAddedNotification,
+  stepAddedNotification,
+  stepCompletedNotification,
+} from '../domain/notifications'
 import { ALL_WEEKDAYS, formatRepeatSchedule } from '../domain/repeatSchedule'
 import { streakStatus } from '../domain/streaks'
 import { friendlyError } from '../lib/errors'
@@ -42,7 +48,7 @@ const NO_GOALS: Goal[] = []
 const NO_STEPS: TinyStep[] = []
 
 export function TodayPage() {
-  const { repo, userId, profile, settings, today, refreshProfile, notify } = useApp()
+  const { repo, userId, profile, settings, today, refreshProfile, notify, pushNotification } = useApp()
   const cardRef = useRef<HTMLDivElement>(null)
   // The guide card shows in three cases: during the first run, whenever the user
   // has no goal or no step (every login, until they close it), and when an
@@ -107,6 +113,9 @@ export function TodayPage() {
   function celebrate(keys: BadgeKey[]) {
     if (keys.length === 0) return
     notify(keys.map((k) => `You earned ${BADGE_INFO[k].label}!`).join(' '))
+    for (const key of keys) {
+      void pushNotification(badgeEarnedNotification(BADGE_INFO[key].label, BADGE_INFO[key].description))
+    }
   }
 
   async function handleFavorite() {
@@ -141,11 +150,13 @@ export function TodayPage() {
 
   async function handleComplete(stepId: string) {
     const firstWin = !profile.onboardedAt
+    const stepText = steps.find((s) => s.id === stepId)?.text ?? 'Tiny step'
     try {
       const earned = await completeTinyStep(repo, stepId, today)
       reload()
       await refreshProfile()
       notify(firstWin ? 'Your first win is done. Welcome to Motivate Me! +10 XP' : 'Nice work. +10 XP')
+      void pushNotification(stepCompletedNotification(stepText))
       celebrate(earned)
     } catch (error) {
       notify(friendlyError(error))
@@ -158,6 +169,8 @@ export function TodayPage() {
       setShowStarterIdeas(false)
       reload()
       notify('Your first win is ready. Finish it below.')
+      void pushNotification(goalAddedNotification(starter.title))
+      void pushNotification(stepAddedNotification(starter.firstStep))
     } catch (error) {
       notify(friendlyError(error))
     }
@@ -193,6 +206,7 @@ export function TodayPage() {
           ? 'Step added. It will come back every day.'
           : `Step added. Repeats: ${schedule}.`
       notify(repeat ? repeatMessage : 'Step added for today.')
+      void pushNotification(stepAddedNotification(text, repeat ? schedule : undefined))
       return true
     } catch (error) {
       notify(friendlyError(error))

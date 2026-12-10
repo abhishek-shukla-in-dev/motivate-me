@@ -1,6 +1,7 @@
 import type { DayKey, Weekday } from '../lib/time'
 import type { OwnerApi } from './owner'
 import type {
+  AppNotification,
   Badge,
   BadgeKey,
   Boost,
@@ -19,6 +20,7 @@ import type {
   AppSettings,
   ChallengeTerms,
   FriendActivity,
+  NewNotification,
   Profile,
   RepeatingStep,
   TinyStep,
@@ -101,6 +103,13 @@ export interface Repo {
   acceptBuddyInvite(code: string): Promise<void>
   sendBuddyCheer(today: DayKey): Promise<void>
   unpairBuddy(): Promise<void>
+
+  /** Persistent in-app notifications, newest first. */
+  listNotifications(limit?: number): Promise<AppNotification[]>
+  addNotification(input: NewNotification): Promise<AppNotification>
+  markNotificationRead(id: string): Promise<void>
+  markAllNotificationsRead(): Promise<void>
+  clearNotifications(): Promise<void>
 
   trackEvent(name: string, props?: EventProps): Promise<void>
   deleteAccount(): Promise<void>

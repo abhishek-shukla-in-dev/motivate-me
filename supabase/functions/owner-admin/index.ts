@@ -35,6 +35,7 @@ const EXPORT_TABLES: Array<{ table: string; column: string }> = [
   { table: 'note_reactions', column: 'user_id' },
   { table: 'buddy_invites', column: 'user_id' },
   { table: 'buddy_cheers', column: 'sender_id' },
+  { table: 'notifications', column: 'user_id' },
   { table: 'analytics_events', column: 'user_id' },
   { table: 'ai_requests', column: 'user_id' },
   { table: 'feedback', column: 'user_id' },

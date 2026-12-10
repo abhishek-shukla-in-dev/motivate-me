@@ -4,6 +4,7 @@ import { useApp } from '../app/appContext'
 import { useAuth } from '../auth/authContext'
 import { dismissAnnouncement, loadDismissedAnnouncements } from '../lib/announcements'
 import type { Announcement } from '../data/types'
+import { NotificationBell } from './NotificationBell'
 import { buttonSecondary } from './ui'
 
 const NAV_ITEMS = [
@@ -95,6 +96,7 @@ export function Layout() {
             <p className="text-xs font-medium text-indigo-700">Tiny steps. Real progress.</p>
           </div>
           <div className="flex items-center gap-2">
+            <NotificationBell />
             <Link to="/feedback" state={{ from: location.pathname }} className={buttonSecondary}>
               Feedback
             </Link>

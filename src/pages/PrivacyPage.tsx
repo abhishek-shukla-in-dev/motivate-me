@@ -95,6 +95,12 @@ export function PrivacyPage() {
             link and cheers between you.
           </p>
           <p>
+            <strong>Notifications.</strong> In-app notifications keep a private list of up to 100 recent
+            updates for you (such as completed steps, finished goals, badges, profile changes, and buddy
+            cheers). Only you can see them, you can mark them read or clear them at any time, they are
+            deleted with your account, and an admin export of your account includes them.
+          </p>
+          <p>
             We record basic product events (for example, that a step was completed) to understand which
             features help. These events are tied to your account and contain no message content.
           </p>

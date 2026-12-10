@@ -41,6 +41,7 @@ begin
     insert into public.feedback (user_id, body) values (u, 'A thought');
     insert into public.buddy_invites (code, user_id, expires_at)
       values (upper(substr(md5(u::text), 1, 8)), u, now() + interval '1 day');
+    insert into public.notifications (user_id, kind, title) values (u, 'step_completed', 'Completed a step');
     insert into public.app_owners (user_id) values (u);
   end loop;
 

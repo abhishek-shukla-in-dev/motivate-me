@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Repo } from './repo'
 import { createSupabaseOwnerApi } from './owner'
 import type {
+  AppNotification,
   Badge,
   BadgeKey,
   CheerNote,
@@ -14,6 +15,7 @@ import type {
   Goal,
   FeedbackItem,
   FriendActivity,
+  NotificationKind,
   Profile,
   RepeatingStep,
   TinyStep,
@@ -21,6 +23,7 @@ import type {
   AppSettings,
 } from './types'
 import { DEFAULT_SETTINGS } from './types'
+import { DEFAULT_NOTIFICATION_LIMIT } from '../domain/notifications'
 import { ALL_WEEKDAYS, normalizeDaysOfWeek } from '../domain/repeatSchedule'
 import type { DayKey } from '../lib/time'
 import { UserError } from '../domain/actions'
@@ -479,6 +482,57 @@ export function createSupabaseRepo(client: SupabaseClient, userId: string): Repo
       }
     },
 
+    async listNotifications(limit = DEFAULT_NOTIFICATION_LIMIT) {
+      const rows = await run<Row[]>(
+        from('notifications')
+          .select('id, kind, title, body, href, read_at, created_at')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .limit(limit),
+      )
+      return rows.map(mapNotification)
+    },
+
+    async addNotification(input) {
+      const row = await run<Row>(
+        from('notifications')
+          .insert({
+            user_id: userId,
+            kind: input.kind,
+            title: input.title,
+            body: input.body ?? null,
+            href: input.href ?? null,
+          })
+          .select('id, kind, title, body, href, read_at, created_at')
+          .single(),
+      )
+      return mapNotification(row)
+    },
+
+    async markNotificationRead(id) {
+      await run(
+        from('notifications')
+          .update({ read_at: new Date().toISOString() })
+          .eq('id', id)
+          .eq('user_id', userId)
+          .is('read_at', null),
+      )
+    },
+
+    async markAllNotificationsRead() {
+      await run(
+        from('notifications')
+          .update({ read_at: new Date().toISOString() })
+          .eq('user_id', userId)
+          .is('read_at', null),
+      )
+    },
+
+    async clearNotifications() {
+      await run(from('notifications').delete().eq('user_id', userId))
+    },
+
     async trackEvent(name: string, props?: EventProps) {
       try {
         await from('analytics_events').insert({ user_id: userId, name, props: props ?? {} })
@@ -655,5 +709,17 @@ function mapSettings(rows: Row[]): AppSettings {
       ? values.get('step_ideas_enabled') === true
       : DEFAULT_SETTINGS.stepIdeasEnabled,
     aiDailyGlobalLimit: Number(values.get('ai_daily_global_limit') ?? DEFAULT_SETTINGS.aiDailyGlobalLimit),
+  }
+}
+
+function mapNotification(row: Row): AppNotification {
+  return {
+    id: String(row.id),
+    kind: row.kind as NotificationKind,
+    title: String(row.title),
+    body: row.body ? String(row.body) : null,
+    href: row.href ? String(row.href) : null,
+    readAt: row.read_at ? String(row.read_at) : null,
+    createdAt: String(row.created_at),
   }
 }

@@ -454,4 +454,107 @@ describe('AppProvider', () => {
       expect(toast().textContent).toBe('Your Daily Boost is ready.')
     })
   })
+
+  describe('in-app notifications', () => {
+    it('loads notifications, pushes new ones, marks one or all read, clears them, and refreshes on window focus', async () => {
+      const repo = createLocalRepo('local-user', DEVICE_TZ)
+      await repo.addNotification({ kind: 'goal_added', title: 'Initial goal', href: '/goals' })
+      mocks.nextRepo = repo
+      await mount()
+
+      expect(seen!.notifications).toHaveLength(1)
+      expect(seen!.unreadCount).toBe(1)
+
+      await act(async () => {
+        await seen!.pushNotification({ kind: 'step_completed', title: 'Step completed', body: 'Walk', href: '/' })
+      })
+      expect(seen!.notifications).toHaveLength(2)
+      expect(seen!.unreadCount).toBe(2)
+
+      const firstId = seen!.notifications[0].id
+      await act(async () => {
+        await seen!.markNotificationRead(firstId)
+      })
+      expect(seen!.unreadCount).toBe(1)
+
+      await act(async () => {
+        await seen!.markAllNotificationsRead()
+      })
+      expect(seen!.unreadCount).toBe(0)
+
+      // External write (e.g. buddy cheer) appears on window focus.
+      await repo.addNotification({ kind: 'buddy_cheered', title: 'Sam sent you a cheer', href: '/' })
+      await act(async () => {
+        window.dispatchEvent(new Event('focus'))
+      })
+      await settle()
+      expect(seen!.unreadCount).toBe(1)
+
+      await act(async () => {
+        await seen!.clearNotifications()
+      })
+      expect(seen!.notifications).toEqual([])
+      expect(seen!.unreadCount).toBe(0)
+    })
+
+    it('keeps going quietly when boot load, refresh, or push fails, and surfaces read/clear errors via toast', async () => {
+      const base = createLocalRepo('local-user', DEVICE_TZ)
+      const seed = await base.addNotification({ kind: 'wall_posted', title: 'Posted' })
+      let failList = true
+      mocks.nextRepo = {
+        ...base,
+        listNotifications: async () => {
+          if (failList) throw new Error('offline')
+          return [seed]
+        },
+        addNotification: async () => {
+          throw new Error('write failed')
+        },
+        markNotificationRead: async () => {
+          throw new Error('mark failed')
+        },
+        markAllNotificationsRead: async () => {
+          throw new Error('mark all failed')
+        },
+        clearNotifications: async () => {
+          throw new Error('clear failed')
+        },
+      }
+      await mount()
+      expect(seen!.notifications).toEqual([])
+
+      // Push failure is swallowed silently.
+      await act(async () => {
+        await seen!.pushNotification({ kind: 'step_added', title: 'Added' })
+      })
+      expect(toast().textContent).toBe('')
+
+      // Refresh failure is swallowed silently; next refresh recovers.
+      await act(async () => {
+        await seen!.refreshNotifications()
+      })
+      failList = false
+      await act(async () => {
+        await seen!.refreshNotifications()
+      })
+      expect(seen!.notifications).toHaveLength(1)
+
+      await act(async () => {
+        await seen!.markNotificationRead(seed.id)
+      })
+      expect(toast().textContent).toBe(GENERIC)
+      expect(seen!.notifications[0].readAt).toBeNull()
+
+      await act(async () => {
+        await seen!.markAllNotificationsRead()
+      })
+      expect(toast().textContent).toBe(GENERIC)
+
+      await act(async () => {
+        await seen!.clearNotifications()
+      })
+      expect(toast().textContent).toBe(GENERIC)
+      expect(seen!.notifications).toHaveLength(1)
+    })
+  })
 })

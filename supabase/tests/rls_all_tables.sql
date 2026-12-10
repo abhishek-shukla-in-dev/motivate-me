@@ -43,6 +43,7 @@ begin
   insert into public.ai_requests (user_id) values (a);
   insert into public.feedback (user_id, body) values (a, 'Alice feedback');
   insert into public.buddy_invites (code, user_id, expires_at) values ('ABCD1234', a, now() + interval '1 day');
+  insert into public.notifications (user_id, kind, title) values (a, 'step_completed', 'Alice completed a step');
   insert into public.app_owners (user_id) values (a);
 end $$;
 

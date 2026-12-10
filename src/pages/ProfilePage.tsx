@@ -7,13 +7,14 @@ import { buttonDanger, buttonPrimary, buttonSecondary, cardClass, inputClass } f
 import type { Badge, BadgeKey, BuddyInvite, BuddyStatus } from '../data/types'
 import { boostThemes, MAX_BOOST_THEMES } from '../domain/boost'
 import { saveBoostThemes } from '../domain/actions'
+import { profileUpdatedNotification } from '../domain/notifications'
 import { BADGE_INFO, levelProgress } from '../domain/progress'
 import { friendlyError } from '../lib/errors'
 import { loadReminderSettings, saveReminderSettings, type ReminderSettings } from '../lib/reminders'
 import { detectTimezone } from '../lib/time'
 
 export function ProfilePage() {
-  const { repo, profile, today, refreshProfile, notify } = useApp()
+  const { repo, profile, today, refreshProfile, notify, pushNotification, refreshNotifications } = useApp()
   const { mode, signOut } = useAuth()
   const [name, setName] = useState(profile.displayName)
   const [badges, setBadges] = useState<Badge[]>([])
@@ -41,10 +42,12 @@ export function ProfilePage() {
     event.preventDefault()
     const clean = name.trim()
     if (!clean) return
+    const nextName = clean.slice(0, 40)
     try {
-      await repo.updateProfile({ displayName: clean.slice(0, 40) })
+      await repo.updateProfile({ displayName: nextName })
       await refreshProfile()
       notify('Name updated.')
+      void pushNotification(profileUpdatedNotification(`Display name set to ${nextName}.`))
     } catch (error) {
       notify(friendlyError(error))
     }
@@ -55,6 +58,7 @@ export function ProfilePage() {
       await repo.updateProfile({ timezone: deviceTz })
       await refreshProfile()
       notify(`Timezone set to ${deviceTz}.`)
+      void pushNotification(profileUpdatedNotification(`Timezone set to ${deviceTz}.`))
     } catch (error) {
       notify(friendlyError(error))
     }
@@ -67,6 +71,9 @@ export function ProfilePage() {
       await saveBoostThemes(repo, next)
       await refreshProfile()
       notify(next.length === 0 ? 'Boost themes cleared.' : 'Boost themes saved. Today\'s boost may change.')
+      void pushNotification(
+        profileUpdatedNotification(next.length === 0 ? 'Boost themes cleared.' : `Boost themes: ${next.join(', ')}.`),
+      )
     } catch (error) {
       notify(friendlyError(error))
     }
@@ -128,6 +135,7 @@ export function ProfilePage() {
       setJoinCode('')
       setInvite(null)
       setBuddy(await repo.getMyBuddy(today))
+      await refreshNotifications()
       notify('Paired with your accountability buddy.')
     } catch (error) {
       notify(friendlyError(error))

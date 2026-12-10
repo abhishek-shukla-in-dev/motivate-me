@@ -175,3 +175,40 @@ export interface BuddyStatus {
   cheeredMeToday: boolean
   pairedAt: string
 }
+
+/** Allowed in-app notification event kinds. Matches the database check constraint. */
+export const NOTIFICATION_KINDS = [
+  'step_added',
+  'step_completed',
+  'goal_added',
+  'goal_completed',
+  'challenge_joined',
+  'challenge_checkin',
+  'challenge_completed',
+  'badge_earned',
+  'wall_posted',
+  'profile_updated',
+  'buddy_paired',
+  'buddy_cheered',
+] as const
+
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
+
+/** One persistent in-app notification shown in the header notification center. */
+export interface AppNotification {
+  id: string
+  kind: NotificationKind
+  title: string
+  body: string | null
+  /** Optional internal route path to open when the notification is clicked. */
+  href: string | null
+  readAt: string | null
+  createdAt: string
+}
+
+export interface NewNotification {
+  kind: NotificationKind
+  title: string
+  body?: string | null
+  href?: string | null
+}

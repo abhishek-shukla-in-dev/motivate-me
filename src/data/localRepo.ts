@@ -4,6 +4,7 @@ import type { Repo } from './repo'
 import { localOwnerApi } from './owner'
 import { DEFAULT_SETTINGS, REACTION_KINDS } from './types'
 import type {
+  AppNotification,
   Badge,
   CheerNote,
   ReactionKind,
@@ -18,6 +19,7 @@ import type {
 } from './types'
 import { UserError } from '../domain/actions'
 import { MAX_REACTIONS_PER_DAY, REPORT_HIDE_THRESHOLD } from '../domain/moderation'
+import { DEFAULT_NOTIFICATION_LIMIT, MAX_NOTIFICATIONS } from '../domain/notifications'
 import { ALL_WEEKDAYS, normalizeDaysOfWeek } from '../domain/repeatSchedule'
 import { dayKeyFor, type DayKey } from '../lib/time'
 
@@ -47,6 +49,7 @@ interface LocalState {
   notes: StoredNote[]
   /** Added after the first release, so older saved states do not have it. */
   reactions?: Array<{ noteId: string; kind: ReactionKind; at: string }>
+  notifications?: AppNotification[]
   feedback?: Array<{ body: string; page: string | null; createdAt: string }>
   events: Array<{ name: string; props?: EventProps; createdAt: string }>
 }
@@ -504,6 +507,49 @@ export function createLocalRepo(userId: string, timezone: string): Repo {
 
     async unpairBuddy() {
       throw new UserError('Sign in to pair with an accountability buddy.')
+    },
+
+    async listNotifications(limit = DEFAULT_NOTIFICATION_LIMIT) {
+      const items = load().notifications ?? []
+      return items.slice(0, Math.max(0, limit))
+    },
+
+    async addNotification(input) {
+      return update((state) => {
+        const item: AppNotification = {
+          id: randomId(),
+          kind: input.kind,
+          title: input.title,
+          body: input.body ?? null,
+          href: input.href ?? null,
+          readAt: null,
+          createdAt: nowIso(),
+        }
+        state.notifications = [item, ...(state.notifications ?? [])].slice(0, MAX_NOTIFICATIONS)
+        return item
+      })
+    },
+
+    async markNotificationRead(id) {
+      update((state) => {
+        const item = (state.notifications ?? []).find((n) => n.id === id)
+        if (item && !item.readAt) item.readAt = nowIso()
+      })
+    },
+
+    async markAllNotificationsRead() {
+      update((state) => {
+        const now = nowIso()
+        for (const item of state.notifications ?? []) {
+          if (!item.readAt) item.readAt = now
+        }
+      })
+    },
+
+    async clearNotifications() {
+      update((state) => {
+        state.notifications = []
+      })
     },
 
     async trackEvent(name, props) {

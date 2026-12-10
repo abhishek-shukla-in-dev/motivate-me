@@ -6,7 +6,7 @@ import { AppContext, type AppContextValue, type NotifyAction } from '../app/appC
 import { AuthContext, type AuthContextValue } from '../auth/authContext'
 import { createLocalRepo, LOCAL_STORAGE_KEY } from '../data/localRepo'
 import type { Repo } from '../data/repo'
-import type { AppSettings, Profile } from '../data/types'
+import type { AppNotification, AppSettings, Profile } from '../data/types'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -74,6 +74,7 @@ export async function mountPage(page: ReactElement, options: MountOptions = {}):
   const undos: NotifyAction[] = []
   const refreshes = { profile: 0, settings: 0 }
   let profile: Profile = await repo.getProfile()
+  let notifications: AppNotification[] = await repo.listNotifications()
   let settings: AppSettings = {
     wallEnabled: true,
     stepIdeasEnabled: true,
@@ -114,6 +115,32 @@ export async function mountPage(page: ReactElement, options: MountOptions = {}):
       notify: (message, action) => {
         messages.push(message)
         if (action) undos.push(action)
+      },
+      notifications,
+      unreadCount: notifications.filter((n) => n.readAt === null).length,
+      pushNotification: async (input) => {
+        await repo.addNotification(input)
+        notifications = await repo.listNotifications()
+        root.render(tree())
+      },
+      refreshNotifications: async () => {
+        notifications = await repo.listNotifications()
+        root.render(tree())
+      },
+      markNotificationRead: async (id) => {
+        await repo.markNotificationRead(id)
+        notifications = await repo.listNotifications()
+        root.render(tree())
+      },
+      markAllNotificationsRead: async () => {
+        await repo.markAllNotificationsRead()
+        notifications = await repo.listNotifications()
+        root.render(tree())
+      },
+      clearNotifications: async () => {
+        await repo.clearNotifications()
+        notifications = []
+        root.render(tree())
       },
       ...options.app,
     }

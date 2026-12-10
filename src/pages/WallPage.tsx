@@ -4,6 +4,8 @@ import { useApp } from '../app/appContext'
 import { postCheerNote, reactToCheerNote, reportCheerNote } from '../domain/actions'
 import { REACTION_KINDS, type ReactionKind } from '../data/types'
 import { MAX_NOTE_LENGTH, MAX_NOTES_PER_DAY } from '../domain/moderation'
+import { badgeEarnedNotification, wallPostedNotification } from '../domain/notifications'
+import { BADGE_INFO } from '../domain/progress'
 import { friendlyError } from '../lib/errors'
 import { useLoader } from '../lib/useLoader'
 
@@ -14,7 +16,7 @@ const REACTION_LABEL: Record<ReactionKind, string> = {
 }
 
 export function WallPage() {
-  const { repo, settings, today, refreshProfile, notify } = useApp()
+  const { repo, settings, today, refreshProfile, notify, pushNotification } = useApp()
   const [body, setBody] = useState('')
   const [reported, setReported] = useState<Set<string>>(new Set())
 
@@ -39,11 +41,18 @@ export function WallPage() {
   async function handlePost(event: FormEvent) {
     event.preventDefault()
     try {
+      const hadFirstNote = (await repo.listBadges()).some((b) => b.key === 'first_note')
       await postCheerNote(repo, body, today)
       setBody('')
       reload()
       await refreshProfile()
       notify('Thanks for lifting someone up.')
+      void pushNotification(wallPostedNotification())
+      if (!hadFirstNote && (await repo.listBadges()).some((b) => b.key === 'first_note')) {
+        void pushNotification(
+          badgeEarnedNotification(BADGE_INFO.first_note.label, BADGE_INFO.first_note.description),
+        )
+      }
     } catch (error) {
       notify(friendlyError(error))
     }

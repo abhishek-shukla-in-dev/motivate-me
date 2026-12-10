@@ -3,7 +3,8 @@ import { useAuth } from '../auth/authContext'
 import { createLocalRepo } from '../data/localRepo'
 import type { Repo } from '../data/repo'
 import { createSupabaseRepo } from '../data/supabaseRepo'
-import { DEFAULT_SETTINGS, type AppSettings, type Profile } from '../data/types'
+import { DEFAULT_SETTINGS, type AppNotification, type AppSettings, type NewNotification, type Profile } from '../data/types'
+import { MAX_NOTIFICATIONS } from '../domain/notifications'
 import { friendlyError } from '../lib/errors'
 import { supabase } from '../lib/supabase'
 import { loadReminderSettings, saveReminderSettings, shouldFireReminder } from '../lib/reminders'
@@ -25,6 +26,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const [profile, setProfile] = useState<Profile | null>(null)
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
+  const [notifications, setNotifications] = useState<AppNotification[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
   const [now, setNow] = useState(() => new Date())
   const [toast, setToast] = useState<{ id: number; message: string; action?: NotifyAction } | null>(null)
@@ -71,6 +73,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } catch {
         // Keep the defaults.
       }
+      // In-app notifications are optional on boot: if they fail, start empty and retry on open or focus.
+      try {
+        const loadedNotifications = await repo.listNotifications()
+        if (!cancelled) setNotifications(loadedNotifications)
+      } catch {
+        // Keep empty list.
+      }
     })()
     return () => {
       cancelled = true
@@ -87,13 +96,117 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSettings(await repo.getSettings())
   }, [repo])
 
+  const refreshNotifications = useCallback(async () => {
+    if (!repo) return
+    try {
+      setNotifications(await repo.listNotifications())
+    } catch {
+      // Keep current list on transient failures.
+    }
+  }, [repo])
+
+  // Refresh notifications when returning to the tab so cross-device updates and buddy cheers appear.
+  useEffect(() => {
+    if (!repo) return
+    const onFocus = () => {
+      void refreshNotifications()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [repo, refreshNotifications])
+
+  const pushNotification = useCallback(
+    async (input: NewNotification) => {
+      if (!repo) return
+      try {
+        const created = await repo.addNotification(input)
+        setNotifications((prev) => [created, ...prev.filter((n) => n.id !== created.id)].slice(0, MAX_NOTIFICATIONS))
+      } catch {
+        // Recording an in-app notification must never block the primary user action.
+      }
+    },
+    [repo],
+  )
+
+  const markNotificationRead = useCallback(
+    async (id: string) => {
+      if (!repo) return
+      const nowIso = new Date().toISOString()
+      setNotifications((prev) => prev.map((n) => (n.id === id && !n.readAt ? { ...n, readAt: nowIso } : n)))
+      try {
+        await repo.markNotificationRead(id)
+      } catch (error) {
+        notify(friendlyError(error))
+        await refreshNotifications()
+      }
+    },
+    [repo, notify, refreshNotifications],
+  )
+
+  const markAllNotificationsRead = useCallback(async () => {
+    if (!repo) return
+    const nowIso = new Date().toISOString()
+    setNotifications((prev) => prev.map((n) => (n.readAt ? n : { ...n, readAt: nowIso })))
+    try {
+      await repo.markAllNotificationsRead()
+    } catch (error) {
+      notify(friendlyError(error))
+      await refreshNotifications()
+    }
+  }, [repo, notify, refreshNotifications])
+
+  const clearNotifications = useCallback(async () => {
+    if (!repo) return
+    setNotifications([])
+    try {
+      await repo.clearNotifications()
+    } catch (error) {
+      notify(friendlyError(error))
+      await refreshNotifications()
+    }
+  }, [repo, notify, refreshNotifications])
+
+  const unreadCount = useMemo(() => notifications.filter((n) => n.readAt === null).length, [notifications])
+
   const timezone = profile?.timezone ?? detectTimezone()
   const today = dayKeyFor(now, timezone)
 
   const value = useMemo<AppContextValue | null>(() => {
     if (!repo || !userId || !profile) return null
-    return { repo, userId, profile, settings, today, refreshProfile, refreshSettings, notify }
-  }, [repo, userId, profile, settings, today, refreshProfile, refreshSettings, notify])
+    return {
+      repo,
+      userId,
+      profile,
+      settings,
+      today,
+      refreshProfile,
+      refreshSettings,
+      notify,
+      notifications,
+      unreadCount,
+      pushNotification,
+      refreshNotifications,
+      markNotificationRead,
+      markAllNotificationsRead,
+      clearNotifications,
+    }
+  }, [
+    repo,
+    userId,
+    profile,
+    settings,
+    today,
+    refreshProfile,
+    refreshSettings,
+    notify,
+    notifications,
+    unreadCount,
+    pushNotification,
+    refreshNotifications,
+    markNotificationRead,
+    markAllNotificationsRead,
+    clearNotifications,
+  ])
 
   if (loadError) {
     return <p role="alert" className="p-6 text-center text-rose-700">{loadError}</p>

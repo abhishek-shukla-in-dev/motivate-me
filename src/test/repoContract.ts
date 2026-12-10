@@ -251,6 +251,43 @@ export function describeRepoContract(name: string, makeRepo: () => Promise<Repo>
       await expect(repo.trackEvent('contract_test', { ok: true })).resolves.toBeUndefined()
     })
 
+    it('adds, lists, marks read, marks all read, and clears notifications', async () => {
+      await repo.clearNotifications()
+      expect(await repo.listNotifications()).toEqual([])
+
+      const first = await repo.addNotification({
+        kind: 'goal_added',
+        title: 'Goal created',
+        body: 'Contract goal',
+        href: '/goals',
+      })
+      const second = await repo.addNotification({
+        kind: 'step_completed',
+        title: 'Step completed (+10 XP)',
+        body: 'Contract step',
+        href: '/',
+      })
+      expect(first.readAt).toBeNull()
+      expect(second.href).toBe('/')
+
+      const listed = await repo.listNotifications(10)
+      expect(listed).toHaveLength(2)
+      expect(listed.map((n) => n.id)).toContain(first.id)
+      expect(listed.map((n) => n.id)).toContain(second.id)
+
+      await repo.markNotificationRead(first.id)
+      const afterOne = await repo.listNotifications(10)
+      expect(afterOne.find((n) => n.id === first.id)?.readAt).toBeTruthy()
+      expect(afterOne.find((n) => n.id === second.id)?.readAt).toBeNull()
+
+      await repo.markAllNotificationsRead()
+      const afterAll = await repo.listNotifications(10)
+      expect(afterAll.every((n) => n.readAt !== null)).toBe(true)
+
+      await repo.clearNotifications()
+      expect(await repo.listNotifications()).toEqual([])
+    })
+
     it('says the person is not the owner', async () => {
       expect(await repo.isOwner()).toBe(false)
     })

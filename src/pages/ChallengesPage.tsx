@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { buttonPrimary, buttonSecondary, cardClass, inputClass } from '../components/ui'
 import { useApp } from '../app/appContext'
-import type { Challenge, Checkin, Enrollment } from '../data/types'
+import type { BadgeKey, Challenge, Checkin, Enrollment } from '../data/types'
 import {
   challengeDayNumber,
   checkInToChallenge,
@@ -10,6 +10,13 @@ import {
   MAX_CHECKIN_NOTE_LENGTH,
   syncChallenges,
 } from '../domain/actions'
+import {
+  badgeEarnedNotification,
+  challengeCheckinNotification,
+  challengeCompletedNotification,
+  challengeJoinedNotification,
+} from '../domain/notifications'
+import { BADGE_INFO } from '../domain/progress'
 import { friendlyError } from '../lib/errors'
 import { useLoader } from '../lib/useLoader'
 
@@ -17,7 +24,7 @@ import { useLoader } from '../lib/useLoader'
 const PAGE_SIZE = 3
 
 export function ChallengesPage() {
-  const { repo, today, refreshProfile, notify } = useApp()
+  const { repo, today, refreshProfile, notify, pushNotification } = useApp()
   const [shown, setShown] = useState(PAGE_SIZE)
 
   const { data, reload } = useLoader(
@@ -74,18 +81,42 @@ export function ChallengesPage() {
           <h2 id="your-challenges" className="text-lg font-semibold text-slate-900">
             Your challenges ({activeRuns.length} of {MAX_ACTIVE_CHALLENGES})
           </h2>
-          {activeRuns.map((enrollment) => (
-            <ActiveRunCard
-              key={enrollment.id}
-              enrollment={enrollment}
-              challenge={challenges.find((c) => c.id === enrollment.challengeId)}
-              checkins={checkins}
-              today={today}
-              onCheckIn={(note) =>
-                run(() => checkInToChallenge(repo, enrollment.id, today, note), 'Checked in. +15 XP')
-              }
-            />
-          ))}
+          {activeRuns.map((enrollment) => {
+            const challenge = challenges.find((c) => c.id === enrollment.challengeId)
+            const challengeTitle = challenge?.title ?? 'Challenge'
+            return (
+              <ActiveRunCard
+                key={enrollment.id}
+                enrollment={enrollment}
+                challenge={challenge}
+                checkins={checkins}
+                today={today}
+                onCheckIn={async (note) => {
+                  const mineCount = checkins.filter((c) => c.enrollmentId === enrollment.id).length
+                  const dayNumber = challengeDayNumber(enrollment.startDay, today)
+                  const willComplete = mineCount + 1 >= enrollment.durationDays
+                  let earned: BadgeKey[] = []
+                  const ok = await run(async () => {
+                    earned = await checkInToChallenge(repo, enrollment.id, today, note)
+                  }, 'Checked in. +15 XP')
+                  if (ok) {
+                    void pushNotification(
+                      challengeCheckinNotification(challengeTitle, dayNumber, enrollment.durationDays),
+                    )
+                    if (willComplete) {
+                      void pushNotification(challengeCompletedNotification(challengeTitle, enrollment.xpReward))
+                    }
+                    for (const key of earned) {
+                      void pushNotification(
+                        badgeEarnedNotification(BADGE_INFO[key].label, BADGE_INFO[key].description),
+                      )
+                    }
+                  }
+                  return ok
+                }}
+              />
+            )
+          })}
         </section>
       )}
 
@@ -112,12 +143,13 @@ export function ChallengesPage() {
                 <button
                   type="button"
                   disabled={full}
-                  onClick={() =>
-                    run(
+                  onClick={async () => {
+                    const ok = await run(
                       () => enrollInChallenge(repo, challenge.id, today),
                       `Enrolled in ${challenge.title}. Day 1 starts today.`,
                     )
-                  }
+                    if (ok) void pushNotification(challengeJoinedNotification(challenge.title))
+                  }}
                   className={buttonPrimary}
                 >
                   {completed ? 'Take it on again' : 'Join challenge'}

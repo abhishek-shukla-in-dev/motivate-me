@@ -246,6 +246,7 @@ describe('owner-admin: export', () => {
     ['note_reactions', 'user_id'],
     ['buddy_invites', 'user_id'],
     ['buddy_cheers', 'sender_id'],
+    ['notifications', 'user_id'],
     ['analytics_events', 'user_id'],
     ['ai_requests', 'user_id'],
     ['feedback', 'user_id'],

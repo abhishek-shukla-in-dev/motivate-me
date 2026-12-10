@@ -24,6 +24,13 @@ function contextFor(repo: Repo, today = TODAY): AppContextValue {
     refreshProfile: async () => {},
     refreshSettings: async () => {},
     notify: () => {},
+    notifications: [],
+    unreadCount: 0,
+    pushNotification: async () => {},
+    refreshNotifications: async () => {},
+    markNotificationRead: async () => {},
+    markAllNotificationsRead: async () => {},
+    clearNotifications: async () => {},
   }
 }
 

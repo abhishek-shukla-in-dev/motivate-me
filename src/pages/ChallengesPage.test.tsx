@@ -23,6 +23,13 @@ function contextFor(repo: Repo, messages: string[]): AppContextValue {
     notify: (message: string) => {
       messages.push(message)
     },
+    notifications: [],
+    unreadCount: 0,
+    pushNotification: async () => {},
+    refreshNotifications: async () => {},
+    markNotificationRead: async () => {},
+    markAllNotificationsRead: async () => {},
+    clearNotifications: async () => {},
   }
 }
 

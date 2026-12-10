@@ -40,6 +40,15 @@ describe('PrivacyPage', () => {
     expect(text).toContain('never see your email address, goals, step text, or notes')
   })
 
+  it('explains that in-app notifications are private, clearable, and removed with the account', async () => {
+    page = await mountPage(<PrivacyPage />)
+    const text = page.text()
+    expect(text).toContain('Notifications.')
+    expect(text).toContain('up to 100 recent updates')
+    expect(text).toContain('Only you can see them')
+    expect(text).toContain('an admin export of your account includes them')
+  })
+
   it('says what is sent to the AI provider for each kind of idea, and nothing more', async () => {
     page = await mountPage(<PrivacyPage />)
     const text = page.text()

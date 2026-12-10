@@ -25,6 +25,13 @@ function contextFor(repo: Repo, messages: string[], undos: NotifyAction[] = []):
       messages.push(message)
       if (action) undos.push(action)
     },
+    notifications: [],
+    unreadCount: 0,
+    pushNotification: async () => {},
+    refreshNotifications: async () => {},
+    markNotificationRead: async () => {},
+    markAllNotificationsRead: async () => {},
+    clearNotifications: async () => {},
   }
 }
 

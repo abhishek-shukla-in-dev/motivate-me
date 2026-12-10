@@ -20,6 +20,12 @@ import {
 } from '../domain/actions'
 import { describeTarget } from '../domain/goalTarget'
 import { BADGE_INFO } from '../domain/progress'
+import {
+  badgeEarnedNotification,
+  goalAddedNotification,
+  goalCompletedNotification,
+  stepAddedNotification,
+} from '../domain/notifications'
 import { ALL_WEEKDAYS, formatRepeatSchedule } from '../domain/repeatSchedule'
 import { friendlyError } from '../lib/errors'
 import { askForGoalIdeas } from '../lib/goalIdeas'
@@ -34,7 +40,7 @@ function finishedOn(completedAt: string | null, timezone: string): string {
 }
 
 export function GoalsPage() {
-  const { repo, settings, today, profile, refreshProfile, notify } = useApp()
+  const { repo, settings, today, profile, refreshProfile, notify, pushNotification } = useApp()
   const [title, setTitle] = useState('')
   const [renamingId, setRenamingId] = useState<string | null>(null)
 
@@ -83,17 +89,26 @@ export function GoalsPage() {
     event.preventDefault()
     const clean = title.trim()
     if (!clean) return
+    const goalTitle = clean.slice(0, 120)
     const created = await attempt(async () => {
-      await repo.createGoal(clean.slice(0, 120))
+      await repo.createGoal(goalTitle)
     }, 'Goal created. Now add a tiny step.')
-    if (created) setTitle('')
+    if (created) {
+      setTitle('')
+      void pushNotification(goalAddedNotification(goalTitle))
+    }
   }
 
   /** Creates the goal with a two-minute first step for today. Resolves true when it worked. */
-  function handlePickIdea(idea: GoalIdea): Promise<boolean> {
-    return attempt(async () => {
+  async function handlePickIdea(idea: GoalIdea): Promise<boolean> {
+    const ok = await attempt(async () => {
       await startFirstWin(repo, idea, today)
     }, 'Goal created with a first step for today.')
+    if (ok) {
+      void pushNotification(goalAddedNotification(idea.title))
+      void pushNotification(stepAddedNotification(idea.firstStep))
+    }
+    return ok
   }
 
   function handleTarget(goalId: string, value: string) {
@@ -115,19 +130,25 @@ export function GoalsPage() {
       label: 'Undo',
       run: () => attempt(() => repo.restoreGoal(goal.id), 'Goal reopened.'),
     })
+    void pushNotification(goalCompletedNotification(goal.title))
+    for (const key of badges) {
+      void pushNotification(badgeEarnedNotification(BADGE_INFO[key].label, BADGE_INFO[key].description))
+    }
   }
 
-  function handleAddStep(goalId: string, text: string, repeat: boolean, daysOfWeek?: Weekday[]) {
+  async function handleAddStep(goalId: string, text: string, repeat: boolean, daysOfWeek?: Weekday[]) {
     const schedule = formatRepeatSchedule(daysOfWeek ?? ALL_WEEKDAYS)
     const repeatMessage =
       schedule === 'Every day'
         ? 'Step added. It will come back every day.'
         : `Step added. Repeats: ${schedule}.`
-    return attempt(async () => {
+    const ok = await attempt(async () => {
       if (repeat) await addRepeatingStep(repo, goalId, text, today, daysOfWeek)
       else await addTinyStep(repo, goalId, text, today)
       await refreshProfile()
     }, repeat ? repeatMessage : 'Step added for today.')
+    if (ok) void pushNotification(stepAddedNotification(text, repeat ? schedule : undefined))
+    return ok
   }
 
   return (

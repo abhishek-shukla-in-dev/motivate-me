@@ -745,3 +745,73 @@ describe('supabaseRepo: accountability buddy', () => {
     await expect(sysErr.repo.unpairBuddy()).rejects.toThrow('boom')
   })
 })
+
+describe('supabaseRepo: notifications', () => {
+  const notifRow = {
+    id: 'n1',
+    kind: 'step_completed',
+    title: 'Step completed (+10 XP)',
+    body: 'Drink water',
+    href: '/',
+    read_at: null,
+    created_at: '2026-12-10T10:00:00Z',
+  }
+
+  it('lists, adds, marks read, marks all read, and clears notifications', async () => {
+    const listed = setup({
+      data: [notifRow, { ...notifRow, id: 'n2', body: null, href: null, read_at: '2026-12-10T11:00:00Z' }],
+    })
+    expect(await listed.repo.listNotifications(25)).toEqual([
+      {
+        id: 'n1',
+        kind: 'step_completed',
+        title: 'Step completed (+10 XP)',
+        body: 'Drink water',
+        href: '/',
+        readAt: null,
+        createdAt: '2026-12-10T10:00:00Z',
+      },
+      {
+        id: 'n2',
+        kind: 'step_completed',
+        title: 'Step completed (+10 XP)',
+        body: null,
+        href: null,
+        readAt: '2026-12-10T11:00:00Z',
+        createdAt: '2026-12-10T10:00:00Z',
+      },
+    ])
+    expect(hasCall(listed.fake.last(), 'limit', [25])).toBe(true)
+
+    const added = setup({ data: notifRow })
+    const created = await added.repo.addNotification({
+      kind: 'step_completed',
+      title: 'Step completed (+10 XP)',
+      body: 'Drink water',
+      href: '/',
+    })
+    expect(created.id).toBe('n1')
+    expect(callArgs(added.fake.last(), 'insert')).toEqual([
+      { user_id: USER, kind: 'step_completed', title: 'Step completed (+10 XP)', body: 'Drink water', href: '/' },
+    ])
+
+    const addedMinimal = setup({ data: { ...notifRow, body: null, href: null } })
+    await addedMinimal.repo.addNotification({ kind: 'wall_posted', title: 'Posted' })
+    expect(callArgs(addedMinimal.fake.last(), 'insert')).toEqual([
+      { user_id: USER, kind: 'wall_posted', title: 'Posted', body: null, href: null },
+    ])
+
+    const marked = setup({ data: null })
+    await marked.repo.markNotificationRead('n1')
+    expect(hasCall(marked.fake.last(), 'eq', ['id', 'n1'])).toBe(true)
+    expect(hasCall(marked.fake.last(), 'is', ['read_at', null])).toBe(true)
+
+    await marked.repo.markAllNotificationsRead()
+    expect(hasCall(marked.fake.last(), 'eq', ['user_id', USER])).toBe(true)
+    expect(hasCall(marked.fake.last(), 'is', ['read_at', null])).toBe(true)
+
+    await marked.repo.clearNotifications()
+    expect(hasCall(marked.fake.last(), 'delete', [])).toBe(true)
+    expect(hasCall(marked.fake.last(), 'eq', ['user_id', USER])).toBe(true)
+  })
+})
