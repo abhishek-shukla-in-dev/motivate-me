@@ -67,6 +67,15 @@ test.describe('accessibility scans (WCAG 2.0 and 2.1, A and AA)', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Help & Guide' })).toBeVisible()
     await expectNoViolations(page)
 
+    const [aboutPage] = await Promise.all([
+      context.waitForEvent('page'),
+      page.locator('footer').getByRole('link', { name: 'About' }).click(),
+    ])
+    await aboutPage.waitForLoadState()
+    await expect(aboutPage.getByRole('heading', { level: 1, name: 'About Motivate Me' })).toBeVisible()
+    await expectNoViolations(aboutPage)
+    await aboutPage.close()
+
     const [privacyPage] = await Promise.all([
       context.waitForEvent('page'),
       page.locator('footer').getByRole('link', { name: 'Privacy and data' }).click(),

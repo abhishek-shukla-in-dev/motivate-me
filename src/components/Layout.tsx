@@ -179,6 +179,15 @@ export function Layout() {
       </main>
 
       <footer className="mx-auto flex max-w-2xl items-center justify-center gap-3 px-4 pb-8 text-center text-xs text-slate-500">
+        <Link
+          to="/about"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2 hover:text-slate-700"
+        >
+          About
+        </Link>
+        <span aria-hidden="true">·</span>
         <Link to="/help" className="underline underline-offset-2 hover:text-slate-700">
           Help
         </Link>

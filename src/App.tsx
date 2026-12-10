@@ -3,6 +3,7 @@ import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/authContext'
 import { AppProvider } from './app/AppProvider'
 import { Layout } from './components/Layout'
+import { AboutPage } from './pages/AboutPage'
 import { ChallengesPage } from './pages/ChallengesPage'
 import { FavoritesPage } from './pages/FavoritesPage'
 import { FeedbackPage } from './pages/FeedbackPage'
@@ -31,6 +32,7 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <Routes>
+          <Route path="/about" element={<AboutPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route element={<SignedInGate />}>
             <Route

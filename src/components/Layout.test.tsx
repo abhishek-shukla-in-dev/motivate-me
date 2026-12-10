@@ -49,6 +49,8 @@ describe('Layout', () => {
       expect(view.get('a[href="#main"]').textContent).toBe('Skip to content')
       expect(view.get('main#main')).not.toBeNull()
       expect(view.get('header a[href="/help"]').getAttribute('aria-label')).toBe('Help')
+      expect(view.get('footer a[href="/about"]').textContent).toBe('About')
+      expect(view.get('footer a[href="/about"]').getAttribute('target')).toBe('_blank')
       expect(view.get('footer a[href="/help"]').textContent).toBe('Help')
       expect(view.get('footer a[href="/privacy"]').getAttribute('target')).toBe('_blank')
     })
