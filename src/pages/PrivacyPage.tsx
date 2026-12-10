@@ -6,7 +6,10 @@ export function PrivacyPage() {
     <div className="min-h-dvh bg-gradient-to-b from-amber-50 via-rose-50 to-indigo-100 px-4 py-10 text-slate-800">
       <main className="mx-auto max-w-2xl space-y-6">
         <section className={`${cardClass} space-y-4 text-sm leading-relaxed`}>
-          <h1 className="text-2xl font-semibold text-slate-900">Privacy and data</h1>
+          <div className="space-y-1">
+            <h1 className="text-2xl font-semibold text-slate-900">Privacy and data</h1>
+            <p className="text-xs font-medium text-indigo-700">Tiny steps. Real progress.</p>
+          </div>
           <p>
             Motivate Me stores only what it needs to work: your display name, timezone, the boost themes you pick,
             goals (with an optional target date), tiny steps (including steps you set to repeat on chosen days of the
