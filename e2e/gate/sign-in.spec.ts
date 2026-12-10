@@ -22,7 +22,7 @@ test.describe('signed-out visitor', () => {
     for (const path of ['/', '/goals', '/recap', '/wall', '/profile', '/owner', '/nowhere']) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1, name: 'Motivate Me' })).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Sign In with Google' })).toBeVisible()
       await expect(page.getByLabel('Email')).toHaveCount(0)
       await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0)
     }
@@ -45,7 +45,7 @@ test.describe('signed-out visitor', () => {
     const seen: URL[] = []
     await stubSupabase(page, (url) => seen.push(url))
     await page.goto('/')
-    await page.getByRole('button', { name: 'Continue with Google' }).click()
+    await page.getByRole('button', { name: 'Sign In with Google' }).click()
 
     await expect(page.getByRole('heading', { name: 'Stub Google' })).toBeVisible()
     const authorize = seen.find((url) => url.pathname === '/auth/v1/authorize')

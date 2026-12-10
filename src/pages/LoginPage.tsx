@@ -28,14 +28,13 @@ export function LoginPage() {
         </div>
 
         <div className="space-y-2">
-          <p className="text-sm text-slate-600">Sign in with your Google account. No password needed.</p>
           <button
             type="button"
             onClick={handleGoogle}
             disabled={redirecting}
             className={`${buttonPrimary} w-full`}
           >
-            {redirecting ? 'Opening Google...' : 'Continue with Google'}
+            {redirecting ? 'Opening Google...' : 'Sign In with Google'}
           </button>
         </div>
 

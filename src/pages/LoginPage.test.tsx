@@ -57,7 +57,7 @@ describe('LoginPage', () => {
     expect(container.textContent).not.toContain('email link')
 
     await act(async () => {
-      findButton('Continue with Google').click()
+      findButton('Sign In with Google').click()
     })
 
     expect(auth.signInWithGoogle).toHaveBeenCalledTimes(1)
@@ -69,10 +69,10 @@ describe('LoginPage', () => {
     await render(makeAuth({ signInWithGoogle }))
 
     await act(async () => {
-      findButton('Continue with Google').click()
+      findButton('Sign In with Google').click()
     })
 
     expect(container.querySelector('[role="alert"]')?.textContent).toBe('Something went wrong. Please try again.')
-    expect(findButton('Continue with Google').disabled).toBe(false)
+    expect(findButton('Sign In with Google').disabled).toBe(false)
   })
 })
