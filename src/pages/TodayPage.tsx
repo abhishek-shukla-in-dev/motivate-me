@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { BoostCard } from '../components/BoostCard'
 import { AddStepForm } from '../components/AddStepForm'
 import { CarryOverCard } from '../components/CarryOverCard'
@@ -11,18 +11,17 @@ import {
   addRepeatingStep,
   addTinyStep,
   completeTinyStep,
-  loadTodayBoost,
   moveStepToToday,
   moveStepsToToday,
   removeTinyStep,
   restoreRemovedStep,
-  requestNewBoost,
   skipOnboarding,
   snoozeStepToTomorrow,
   startFirstWin,
   syncRepeatingSteps,
   toggleFavoriteBoost,
 } from '../domain/actions'
+import { DAILY_BOOST_COUNT, pickDailyBoosts } from '../domain/boost'
 import { carryOverSteps } from '../domain/carryOver'
 import { FirstRunCard } from '../components/FirstRunCard'
 import type { StarterGoal } from '../data/starterGoals'
@@ -39,7 +38,6 @@ import { friendlyError } from '../lib/errors'
 import { daysBetween, type Weekday } from '../lib/time'
 import { hideGuide, isGuideHidden } from '../lib/guideDismissal'
 import { WeeklyRecapCard } from '../components/WeeklyRecapCard'
-import { shareElementAsImage } from '../lib/shareImage'
 import { useLoader } from '../lib/useLoader'
 import type { Goal, TinyStep } from '../data/types'
 
@@ -49,7 +47,7 @@ const NO_STEPS: TinyStep[] = []
 
 export function TodayPage() {
   const { repo, userId, profile, settings, today, refreshProfile, notify, pushNotification } = useApp()
-  const cardRef = useRef<HTMLDivElement>(null)
+  const [boostIndex, setBoostIndex] = useState(0)
   // The guide card shows in three cases: during the first run, whenever the user
   // has no goal or no step (every login, until they close it), and when an
   // onboarded user reopens it from the status row.
@@ -64,22 +62,23 @@ export function TodayPage() {
     async () => {
       // Habits that repeat daily get today's copy before steps are listed.
       await syncRepeatingSteps(repo, today)
-      const [boost, pullsUsed, favoriteIds, goals, steps, buddy] = await Promise.all([
-        loadTodayBoost(repo, userId, today, profile.boostThemes),
-        repo.getBoostOffset(today),
+      const [allBoosts, favoriteIds, goals, steps, buddy] = await Promise.all([
+        repo.listBoosts(),
         repo.listFavoriteIds(),
         repo.listGoals(),
         repo.listSteps(),
         repo.getMyBuddy(today).catch(() => null),
       ])
-      return { boost: boost ?? null, pullsUsed, favoriteIds, goals, steps, buddy }
+      const dailyBoosts = pickDailyBoosts(allBoosts, userId, today, DAILY_BOOST_COUNT, profile.boostThemes)
+      return { dailyBoosts, favoriteIds, goals, steps, buddy }
     },
     [repo, userId, today, themesKey],
     (error) => notify(friendlyError(error)),
   )
 
-  const boost = data?.boost ?? null
-  const pullsUsed = data?.pullsUsed ?? 0
+  const dailyBoosts = data?.dailyBoosts ?? []
+  const safeBoostIndex = dailyBoosts.length > 0 ? Math.min(boostIndex, dailyBoosts.length - 1) : 0
+  const boost = dailyBoosts[safeBoostIndex] ?? null
   const favorites = useMemo(() => new Set(data?.favoriteIds ?? []), [data?.favoriteIds])
   const goals = data?.goals ?? NO_GOALS
   const steps = data?.steps ?? NO_STEPS
@@ -124,25 +123,6 @@ export function TodayPage() {
       await toggleFavoriteBoost(repo, boost.id, today)
       reload()
       await refreshProfile()
-    } catch (error) {
-      notify(friendlyError(error))
-    }
-  }
-
-  async function handleNewOne() {
-    try {
-      await requestNewBoost(repo, today)
-      reload()
-    } catch (error) {
-      notify(friendlyError(error))
-    }
-  }
-
-  async function handleShare() {
-    if (!cardRef.current) return
-    try {
-      const outcome = await shareElementAsImage(cardRef.current, 'daily-boost.png', 'Daily Boost')
-      if (outcome === 'downloaded') notify('Image saved to your downloads.')
     } catch (error) {
       notify(friendlyError(error))
     }
@@ -350,12 +330,13 @@ export function TodayPage() {
       {boost ? (
         <BoostCard
           boost={boost}
-          cardRef={cardRef}
           favorited={favorites.has(boost.id)}
-          pullsUsed={pullsUsed}
+          index={safeBoostIndex}
+          total={dailyBoosts.length}
           onToggleFavorite={handleFavorite}
-          onNewOne={handleNewOne}
-          onShare={handleShare}
+          onPrev={() => setBoostIndex((i) => Math.max(0, i - 1))}
+          onNext={() => setBoostIndex((i) => Math.min(dailyBoosts.length - 1, i + 1))}
+          onSelect={(i) => setBoostIndex(i)}
         />
       ) : (
         <p className={cardClass}>{data ? 'The boost library is empty right now.' : 'Loading today’s boost...'}</p>

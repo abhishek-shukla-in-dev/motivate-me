@@ -4,6 +4,9 @@ import { daysBetween, type DayKey } from '../lib/time'
 /** Extra boosts a user can pull per day via "New one". */
 export const MAX_NEW_BOOSTS_PER_DAY = 3
 
+/** Number of daily boost cards available in the Today carousel. */
+export const DAILY_BOOST_COUNT = 3
+
 /** The most themes a person can choose. The database enforces the same limit. */
 export const MAX_BOOST_THEMES = 3
 
@@ -92,4 +95,24 @@ export function pickDailyBoost(
   const position = (((dayNumber + offset * step) % count) + count) % count
   const id = order[position]
   return boosts.find((b) => b.id === id)
+}
+
+/** Returns up to `count` distinct daily boosts for a user on a given day. */
+export function pickDailyBoosts(
+  allBoosts: Boost[],
+  userId: string,
+  day: DayKey,
+  count = DAILY_BOOST_COUNT,
+  themes: string[] = [],
+): Boost[] {
+  const seen = new Set<string>()
+  const result: Boost[] = []
+  for (let offset = 0; offset < count; offset++) {
+    const picked = pickDailyBoost(allBoosts, userId, day, offset, themes)
+    if (picked && !seen.has(picked.id)) {
+      seen.add(picked.id)
+      result.push(picked)
+    }
+  }
+  return result
 }

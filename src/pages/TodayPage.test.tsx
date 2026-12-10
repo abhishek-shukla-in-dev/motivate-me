@@ -56,12 +56,16 @@ describe('TodayPage', () => {
   }
 
   describe('the daily boost', () => {
-    it('shows the boost with three new ones to pull, and the empty counters', async () => {
+    it('shows the boost carousel with three cards, favorite star, and empty counters', async () => {
       const { repo } = await withOneStep()
       const view = await open(repo)
 
       expect(view.text()).toContain('Daily Boost')
-      expect(view.hasButton('New one (3 left today)')).toBe(true)
+      expect(view.hasButton('Save to favorites')).toBe(true)
+      expect(view.hasButton('Share as image')).toBe(false)
+      expect((view.button('Previous daily boost') as HTMLButtonElement).disabled).toBe(true)
+      expect((view.button('Next daily boost') as HTMLButtonElement).disabled).toBe(false)
+      expect(view.hasButton('Show daily boost 3 of 3')).toBe(true)
       expect(view.text()).toContain('0 days in a row')
       expect(view.text()).toContain('0/1 steps done today')
     })
@@ -87,18 +91,18 @@ describe('TodayPage', () => {
       expect(view.text()).toContain('The boost library is empty right now.')
     })
 
-    it('saves and removes a favorite, and refreshes the profile each time', async () => {
+    it('toggles the favorite star on and off, and refreshes the profile each time', async () => {
       const { repo } = await withOneStep()
       const view = await open(repo)
 
       await view.click(view.button('Save to favorites'))
       expect(await repo.listFavoriteIds()).toHaveLength(1)
-      expect(view.hasButton('Saved to favorites')).toBe(true)
+      expect(view.button('Remove from favorites').getAttribute('aria-pressed')).toBe('true')
       expect(view.refreshes.profile).toBe(1)
 
-      await view.click(view.button('Saved to favorites'))
+      await view.click(view.button('Remove from favorites'))
       expect(await repo.listFavoriteIds()).toHaveLength(0)
-      expect(view.hasButton('Save to favorites')).toBe(true)
+      expect(view.button('Save to favorites').getAttribute('aria-pressed')).toBe('false')
       expect(view.refreshes.profile).toBe(2)
     })
 
@@ -113,54 +117,26 @@ describe('TodayPage', () => {
       expect(view.refreshes.profile).toBe(0)
     })
 
-    it('pulls a new boost and counts it, until none are left that day', async () => {
+    it('navigates next, previous, and via dots across the 3 daily boosts', async () => {
       const { repo } = await withOneStep()
       const view = await open(repo)
 
-      await view.click(view.button('New one (3 left today)'))
-      expect(view.hasButton('New one (2 left today)')).toBe(true)
-      await view.click(view.button('New one (2 left today)'))
-      await view.click(view.button('New one (1 left today)'))
+      const first = view.get('#boost-heading').textContent
+      await view.click(view.button('Next daily boost'))
+      const second = view.get('#boost-heading').textContent
+      expect(second).not.toBe(first)
+      expect((view.button('Previous daily boost') as HTMLButtonElement).disabled).toBe(false)
 
-      const last = view.button('New one (none left today)') as HTMLButtonElement
-      expect(last.disabled).toBe(true)
-      expect(await repo.getBoostOffset(TODAY)).toBe(3)
-    })
+      await view.click(view.button('Next daily boost'))
+      const third = view.get('#boost-heading').textContent
+      expect(third).not.toBe(second)
+      expect((view.button('Next daily boost') as HTMLButtonElement).disabled).toBe(true)
 
-    it('says so when a new boost cannot be pulled', async () => {
-      const { repo } = await withOneStep()
-      const view = await open(broken(repo, { bumpBoostOffset: () => Promise.reject(new Error('offline')) }))
+      await view.click(view.button('Previous daily boost'))
+      expect(view.get('#boost-heading').textContent).toBe(second)
 
-      await view.click(view.button('New one (3 left today)'))
-
-      expect(view.messages).toEqual([GENERIC])
-      expect(view.hasButton('New one (3 left today)')).toBe(true)
-    })
-
-    it('shares the card as an image, and says when it was saved as a download', async () => {
-      const { repo } = await withOneStep()
-      const view = await open(repo)
-
-      vi.mocked(shareElementAsImage).mockResolvedValueOnce('downloaded')
-      await view.click(view.button('Share as image'))
-      expect(shareElementAsImage).toHaveBeenCalledWith(expect.any(HTMLElement), 'daily-boost.png', 'Daily Boost')
-      expect(view.messages).toEqual(['Image saved to your downloads.'])
-
-      vi.mocked(shareElementAsImage).mockResolvedValueOnce('shared')
-      await view.click(view.button('Share as image'))
-      vi.mocked(shareElementAsImage).mockResolvedValueOnce('cancelled')
-      await view.click(view.button('Share as image'))
-      expect(view.messages).toEqual(['Image saved to your downloads.'])
-    })
-
-    it('says something went wrong when sharing fails', async () => {
-      const { repo } = await withOneStep()
-      const view = await open(repo)
-
-      vi.mocked(shareElementAsImage).mockRejectedValueOnce(new Error('render failed'))
-      await view.click(view.button('Share as image'))
-
-      expect(view.messages).toEqual([GENERIC])
+      await view.click(view.button('Show daily boost 1 of 3'))
+      expect(view.get('#boost-heading').textContent).toBe(first)
     })
   })
 
