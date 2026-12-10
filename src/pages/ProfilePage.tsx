@@ -15,7 +15,7 @@ import { detectTimezone } from '../lib/time'
 
 export function ProfilePage() {
   const { repo, profile, today, refreshProfile, notify, pushNotification, refreshNotifications } = useApp()
-  const { mode, signOut } = useAuth()
+  const { mode, userEmail, signOut } = useAuth()
   const [name, setName] = useState(profile.displayName)
   const [badges, setBadges] = useState<Badge[]>([])
   const [themes, setThemes] = useState<string[]>([])
@@ -206,20 +206,36 @@ export function ProfilePage() {
           Account
         </h2>
 
-        <form onSubmit={handleName} className="flex flex-col gap-2 sm:flex-row">
-          <label className="sr-only" htmlFor="display-name">
-            Display name
+        <div className="space-y-1">
+          <label htmlFor="account-email" className="block text-sm font-medium text-slate-700">
+            Email
           </label>
           <input
-            id="display-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={40}
-            className={inputClass}
+            id="account-email"
+            type="email"
+            value={userEmail ?? 'Local mode (no email)'}
+            readOnly
+            aria-readonly="true"
+            className={`${inputClass} cursor-default bg-slate-50 text-slate-600`}
           />
-          <button type="submit" className={buttonSecondary}>
-            Save name
-          </button>
+        </div>
+
+        <form onSubmit={handleName} className="space-y-1">
+          <label htmlFor="display-name" className="block text-sm font-medium text-slate-700">
+            Name
+          </label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              id="display-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={40}
+              className={inputClass}
+            />
+            <button type="submit" className={buttonSecondary}>
+              Save
+            </button>
+          </div>
         </form>
 
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-700">

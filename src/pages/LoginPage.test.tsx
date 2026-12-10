@@ -11,6 +11,7 @@ function makeAuth(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
     mode: 'supabase',
     status: 'signed_out',
     userId: null,
+    userEmail: null,
     signInWithGoogle: vi.fn().mockResolvedValue(undefined),
     signOut: vi.fn().mockResolvedValue(undefined),
     ...overrides,

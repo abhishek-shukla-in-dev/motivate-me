@@ -19,8 +19,8 @@ test.describe('in-app notifications', () => {
     await finishStep(page, 'Outline chapter one')
 
     await goTo(page, 'Profile')
-    await page.getByLabel('Display name').fill('Asha')
-    await page.getByRole('button', { name: 'Save name' }).click()
+    await page.getByLabel('Name').fill('Asha')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
 
     // Unread count reflects goal added, step added, step completed, first-step badge, and profile updated.
     await expect(bell).toHaveAccessibleName('Notifications, 5 unread')

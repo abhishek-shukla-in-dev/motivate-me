@@ -27,10 +27,10 @@ test.describe('profile', () => {
     await openApp(page)
     await skipGuide(page)
     await goTo(page, 'Profile')
-    await page.getByLabel('Display name').fill('Sam')
-    await page.getByRole('button', { name: 'Save name' }).click()
+    await page.getByLabel('Name').fill('Sam')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
     await page.reload()
-    await expect(page.getByLabel('Display name')).toHaveValue('Sam')
+    await expect(page.getByLabel('Name')).toHaveValue('Sam')
   })
 
   test('the privacy page opens from the footer', async ({ page }) => {

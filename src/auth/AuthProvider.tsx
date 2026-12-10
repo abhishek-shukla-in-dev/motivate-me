@@ -71,6 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         mode,
         status: 'signed_in',
         userId: localUserId,
+        userEmail: null,
         signInWithGoogle,
         signOut,
       }
@@ -81,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mode,
       status,
       userId: session?.user.id ?? null,
+      userEmail: session?.user.email ?? null,
       signInWithGoogle,
       signOut,
     }

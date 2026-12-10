@@ -88,6 +88,7 @@ describe('AppProvider', () => {
       mode: 'local',
       status: 'signed_in',
       userId: 'provider-test',
+      userEmail: null,
       signInWithGoogle: async () => {},
       signOut: async () => {},
       ...auth,
