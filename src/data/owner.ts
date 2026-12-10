@@ -26,6 +26,7 @@ export interface ReportedNote {
 export interface AccountSummary {
   id: string
   name: string
+  email?: string | null
   joinedAt: string
   lastSignInAt: string | null
   isBlocked: boolean
@@ -136,6 +137,8 @@ export interface OwnerApi {
   unblockAccount(id: string): Promise<void>
   /** Permanently deletes the account and its data. */
   deleteAccount(id: string): Promise<void>
+  /** Clears the account's activity data while keeping the account itself. */
+  clearAccountData(id: string): Promise<void>
   /** The account's own data as JSON, for the person who owns it. */
   exportAccount(id: string): Promise<unknown>
 }
@@ -308,6 +311,7 @@ export function createSupabaseOwnerApi(client: SupabaseClient): OwnerApi {
       return rows.map((row) => ({
         id: String(row.account_id),
         name: String(row.account_name),
+        email: row.account_email ? String(row.account_email) : null,
         joinedAt: String(row.joined_at),
         lastSignInAt: row.last_sign_in_at ? String(row.last_sign_in_at) : null,
         isBlocked: row.is_blocked === true,
@@ -332,6 +336,10 @@ export function createSupabaseOwnerApi(client: SupabaseClient): OwnerApi {
 
     async deleteAccount(id) {
       await admin('delete', id)
+    },
+
+    async clearAccountData(id) {
+      await call('owner_clear_account_data', { p_user_id: id })
     },
 
     async exportAccount(id) {
@@ -409,6 +417,9 @@ export const localOwnerApi: OwnerApi = {
     throw new UserError(UNAVAILABLE)
   },
   async deleteAccount() {
+    throw new UserError(UNAVAILABLE)
+  },
+  async clearAccountData() {
     throw new UserError(UNAVAILABLE)
   },
   async exportAccount() {

@@ -113,6 +113,7 @@ describe('owner API: reads', () => {
     expect(asha).toEqual({
       id: 'u1',
       name: 'Asha',
+      email: null,
       joinedAt: '2026-11-01',
       lastSignInAt: '2026-12-07',
       isBlocked: true,
@@ -120,7 +121,6 @@ describe('owner API: reads', () => {
       stepsLast7: 5,
       xp: 60,
     })
-    expect('email' in asha).toBe(false)
     expect(ben.lastSignInAt).toBeNull()
     expect(ben.isOwnerAccount).toBe(true)
   })

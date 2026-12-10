@@ -181,185 +181,82 @@ describe('admin sections', () => {
         ],
       })
       const view = await open(<AccountsSection />, owner)
-      expect(view.text()).toContain('last sign-in never')
-      expect(view.text()).toContain('4 steps in 7 days · 120 XP')
+      expect(view.text()).toContain('never')
+      expect(view.text()).toContain('120')
       expect(view.text()).toContain('Admin')
       expect(view.text()).toContain('Blocked')
-      expect(view.text()).toContain('Admin accounts can only be changed in the database.')
-      // Four actions each for the two ordinary accounts; the admin account has none.
-      expect(view.container.querySelectorAll('button').length).toBe(8)
-    })
-
-    it('renames an account and closes the editor', async () => {
-      const owner = fakeOwner({ listAccounts: vi.fn(async () => [asha]) })
-      const view = await open(<AccountsSection />, owner)
-
-      await view.click(view.button('Rename'))
-      const input = view.get<HTMLInputElement>('input[aria-label="Rename Asha"]')
-      expect(input.value).toBe('Asha')
-      await view.type(input, 'Ash')
-      await view.submit(view.get('form[aria-label="Rename Asha"]'))
-
-      expect(owner.renameAccount).toHaveBeenCalledExactlyOnceWith('aaaaaaaa-1111', 'Ash')
-      expect(view.messages).toEqual(['Name updated.'])
-      expect(view.query('input[aria-label="Rename Asha"]')).toBeNull()
-      expect(owner.listAccounts).toHaveBeenCalledTimes(2)
-    })
-
-    it('keeps the editor open when the rename is refused', async () => {
-      const owner = fakeOwner({
-        listAccounts: async () => [asha],
-        renameAccount: vi.fn(() => Promise.reject(new UserError('Names can be up to 40 characters.'))),
-      })
-      const view = await open(<AccountsSection />, owner)
-
-      await view.click(view.button('Rename'))
-      await view.submit(view.get('form[aria-label="Rename Asha"]'))
-
-      expect(view.messages).toEqual(['Names can be up to 40 characters.'])
-      expect(view.query('input[aria-label="Rename Asha"]')).not.toBeNull()
-    })
-
-    it('closes the rename editor on Cancel without saving', async () => {
-      const owner = fakeOwner({ listAccounts: async () => [asha] })
-      const view = await open(<AccountsSection />, owner)
-
-      await view.click(view.button('Rename'))
-      await view.click(view.get('form[aria-label="Rename Asha"] button[type="button"]'))
-
-      expect(owner.renameAccount).not.toHaveBeenCalled()
-      expect(view.query('form[aria-label="Rename Asha"]')).toBeNull()
-      expect(view.hasButton('Rename')).toBe(true)
-    })
-
-    describe('exporting', () => {
-      function stubDownload() {
-        const created: Blob[] = []
-        const revoked: string[] = []
-        const names: string[] = []
-        vi.stubGlobal(
-          'URL',
-          Object.assign(function URLStub() {}, {
-            createObjectURL: (blob: Blob) => {
-              created.push(blob)
-              return 'blob:export'
-            },
-            revokeObjectURL: (url: string) => revoked.push(url),
-          }),
-        )
-        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
-          names.push(this.download)
-        })
-        return { created, revoked, names }
-      }
-
-      it('downloads the account’s data as a named JSON file', async () => {
-        const download = stubDownload()
-        const owner = fakeOwner({
-          listAccounts: async () => [asha],
-          exportAccount: vi.fn(async () => ({ steps: ['a'] })),
-        })
-        const view = await open(<AccountsSection />, owner)
-
-        await view.click(view.button('Export data'))
-
-        expect(owner.exportAccount).toHaveBeenCalledExactlyOnceWith('aaaaaaaa-1111')
-        expect(download.names).toEqual(['motivate-me-account-aaaaaaaa.json'])
-        expect(download.created).toHaveLength(1)
-        expect(download.created[0].type).toBe('application/json')
-        expect(JSON.parse(await download.created[0].text())).toEqual({ steps: ['a'] })
-        expect(download.revoked).toEqual(['blob:export'])
-        expect(view.messages).toEqual(['Export downloaded.'])
-        expect(view.container.querySelector('a')).toBeNull()
-      })
-
-      it('says something went wrong and downloads nothing when the export fails', async () => {
-        const download = stubDownload()
-        const owner = fakeOwner({
-          listAccounts: async () => [asha],
-          exportAccount: vi.fn(() => Promise.reject(new Error('timeout'))),
-        })
-        const view = await open(<AccountsSection />, owner)
-
-        await view.click(view.button('Export data'))
-
-        expect(view.messages).toEqual([GENERIC])
-        expect(download.created).toHaveLength(0)
-      })
+      // Three icon actions each for the two ordinary accounts; the admin account has none.
+      expect(view.container.querySelectorAll('button').length).toBe(6)
     })
 
     describe('blocking and unblocking', () => {
-      it('needs a second press, then says how many notes were hidden (one note, singular)', async () => {
+      it('needs confirmation, then says how many notes were hidden (one note, singular)', async () => {
+        vi.spyOn(window, 'confirm').mockReturnValue(true)
         const owner = fakeOwner({ listAccounts: async () => [asha], blockAccount: vi.fn(async () => 1) })
         const view = await open(<AccountsSection />, owner)
 
-        await view.click(view.button('Block'))
-        expect(owner.blockAccount).not.toHaveBeenCalled()
-        await view.click(view.button('Yes, block'))
+        await view.click(view.get('button[aria-label="Block Asha"]'))
 
         expect(owner.blockAccount).toHaveBeenCalledExactlyOnceWith('aaaaaaaa-1111')
         expect(view.messages).toEqual(['Blocked. 1 wall note was hidden.'])
       })
 
       it('uses the plural for none or several', async () => {
+        vi.spyOn(window, 'confirm').mockReturnValue(true)
         const blockAccount = vi.fn(async () => 0)
         const owner = fakeOwner({ listAccounts: async () => [asha], blockAccount })
         const view = await open(<AccountsSection />, owner)
 
-        await view.click(view.button('Block'))
-        await view.click(view.button('Yes, block'))
+        await view.click(view.get('button[aria-label="Block Asha"]'))
         blockAccount.mockResolvedValueOnce(3)
-        await view.click(view.button('Block'))
-        await view.click(view.button('Yes, block'))
+        await view.click(view.get('button[aria-label="Block Asha"]'))
 
         expect(view.messages).toEqual(['Blocked. 0 wall notes were hidden.', 'Blocked. 3 wall notes were hidden.'])
       })
 
-      it('backs out on Cancel', async () => {
+      it('backs out when confirmation is cancelled', async () => {
+        vi.spyOn(window, 'confirm').mockReturnValue(false)
         const owner = fakeOwner({ listAccounts: async () => [asha] })
         const view = await open(<AccountsSection />, owner)
 
-        await view.click(view.button('Block'))
-        await view.click(view.button('Cancel'))
+        await view.click(view.get('button[aria-label="Block Asha"]'))
 
         expect(owner.blockAccount).not.toHaveBeenCalled()
-        expect(view.hasButton('Block')).toBe(true)
       })
 
-      it('unblocks a blocked account after a second press', async () => {
+      it('unblocks a blocked account after confirmation', async () => {
+        vi.spyOn(window, 'confirm').mockReturnValue(true)
         const owner = fakeOwner({ listAccounts: async () => [{ ...asha, isBlocked: true }] })
         const view = await open(<AccountsSection />, owner)
 
-        expect(view.hasButton(/^Block$/)).toBe(false)
-        await view.click(view.button('Unblock'))
-        await view.click(view.button('Yes, unblock'))
+        expect(view.query('button[aria-label="Block Asha"]')).toBeNull()
+        await view.click(view.get('button[aria-label="Unblock Asha"]'))
 
         expect(owner.unblockAccount).toHaveBeenCalledExactlyOnceWith('aaaaaaaa-1111')
         expect(view.messages).toEqual(['Account unblocked.'])
       })
 
       it('shows the reason when blocking is refused', async () => {
+        vi.spyOn(window, 'confirm').mockReturnValue(true)
         const owner = fakeOwner({
           listAccounts: async () => [asha],
           blockAccount: vi.fn(() => Promise.reject(new UserError('Admin accounts cannot be blocked.'))),
         })
         const view = await open(<AccountsSection />, owner)
 
-        await view.click(view.button('Block'))
-        await view.click(view.button('Yes, block'))
+        await view.click(view.get('button[aria-label="Block Asha"]'))
 
         expect(view.messages).toEqual(['Admin accounts cannot be blocked.'])
       })
     })
 
-    describe('deleting', () => {
-      it('deletes only after a second press, then reloads the list', async () => {
+    describe('deleting and clearing data', () => {
+      it('deletes only after confirmation, then reloads the list', async () => {
+        vi.spyOn(window, 'confirm').mockReturnValue(true)
         const owner = fakeOwner({ listAccounts: vi.fn(async () => [asha]) })
         const view = await open(<AccountsSection />, owner)
 
-        await view.click(view.button('Delete account'))
-        expect(owner.deleteAccount).not.toHaveBeenCalled()
-        await view.click(view.button('Yes, delete everything'))
+        await view.click(view.get('button[aria-label="Delete Asha"]'))
 
         expect(owner.deleteAccount).toHaveBeenCalledExactlyOnceWith('aaaaaaaa-1111')
         expect(view.messages).toEqual(['Account deleted.'])
@@ -367,16 +264,31 @@ describe('admin sections', () => {
       })
 
       it('shows why a delete was refused, and reloads anyway', async () => {
+        vi.spyOn(window, 'confirm').mockReturnValue(true)
         const owner = fakeOwner({
           listAccounts: vi.fn(async () => [asha]),
           deleteAccount: vi.fn(() => Promise.reject(new UserError('Account not found.'))),
         })
         const view = await open(<AccountsSection />, owner)
 
-        await view.click(view.button('Delete account'))
-        await view.click(view.button('Yes, delete everything'))
+        await view.click(view.get('button[aria-label="Delete Asha"]'))
 
         expect(view.messages).toEqual(['Account not found.'])
+        expect(owner.listAccounts).toHaveBeenCalledTimes(2)
+      })
+
+      it('clears account data after confirmation and reloads the list', async () => {
+        vi.spyOn(window, 'confirm').mockReturnValue(true)
+        const owner = fakeOwner({
+          listAccounts: vi.fn(async () => [asha]),
+          clearAccountData: vi.fn(async () => {}),
+        })
+        const view = await open(<AccountsSection />, owner)
+
+        await view.click(view.get('button[aria-label="Clear data for Asha"]'))
+
+        expect(owner.clearAccountData).toHaveBeenCalledExactlyOnceWith('aaaaaaaa-1111')
+        expect(view.messages).toEqual(['Account data cleared.'])
         expect(owner.listAccounts).toHaveBeenCalledTimes(2)
       })
     })

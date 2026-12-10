@@ -1,6 +1,6 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppContext, type AppContextValue } from '../app/appContext'
 import { createLocalRepo, LOCAL_STORAGE_KEY } from '../data/localRepo'
 import type { Repo } from '../data/repo'
@@ -190,6 +190,7 @@ describe('OwnerPage', () => {
           {
             id: 'friend-1',
             name: 'Asha',
+            email: 'asha@example.com',
             joinedAt: '2026-02-01T00:00:00Z',
             lastSignInAt: null,
             isBlocked: true,
@@ -201,39 +202,56 @@ describe('OwnerPage', () => {
       }),
     )
     expect(container.textContent).toContain('Asha')
+    expect(container.textContent).toContain('asha@example.com')
     expect(container.textContent).toContain('Blocked')
-    expect(container.textContent).toContain('last sign-in never')
-    expect(container.textContent).not.toContain('@')
-    expect(container.textContent).toContain('Admin accounts can only be changed in the database.')
-    expect(buttonByText(container, 'Unblock')).toBeTruthy()
+    expect(container.textContent).toContain('never')
+    expect(container.querySelector('button[aria-label="Unblock Asha"]')).not.toBeNull()
+    expect(container.querySelector('button[aria-label="Delete Asha"]')).not.toBeNull()
+    expect(container.querySelector('button[aria-label="Clear data for Asha"]')).not.toBeNull()
   })
 
-  it('blocks an account after a second press and reports the notes hidden', async () => {
+  it('blocks, deletes, and clears data for an account after confirmation', async () => {
     const blocked: string[] = []
-    await render(
-      repoFor(true, [], [], {
-        listAccounts: async () => [
-          {
-            id: 'friend-1',
-            name: 'Asha',
-            joinedAt: '2026-02-01T00:00:00Z',
-            lastSignInAt: TODAY + 'T09:00:00Z',
-            isBlocked: false,
-            isOwnerAccount: false,
-            stepsLast7: 2,
-            xp: 20,
+    const deleted: string[] = []
+    const cleared: string[] = []
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    try {
+      await render(
+        repoFor(true, [], [], {
+          listAccounts: async () => [
+            {
+              id: 'friend-1',
+              name: 'Asha',
+              email: 'asha@example.com',
+              joinedAt: '2026-02-01T00:00:00Z',
+              lastSignInAt: TODAY + 'T09:00:00Z',
+              isBlocked: false,
+              isOwnerAccount: false,
+              stepsLast7: 2,
+              xp: 20,
+            },
+          ],
+          blockAccount: async (id) => {
+            blocked.push(id)
+            return 2
           },
-        ],
-        blockAccount: async (id) => {
-          blocked.push(id)
-          return 2
-        },
-      }),
-    )
-    await click(buttonByText(container, 'Block'))
-    expect(blocked).toEqual([])
-    await click(buttonByText(container, 'Yes, block'))
-    expect(blocked).toEqual(['friend-1'])
+          deleteAccount: async (id) => {
+            deleted.push(id)
+          },
+          clearAccountData: async (id) => {
+            cleared.push(id)
+          },
+        }),
+      )
+      await click(container.querySelector('button[aria-label="Block Asha"]') as HTMLElement)
+      await click(container.querySelector('button[aria-label="Delete Asha"]') as HTMLElement)
+      await click(container.querySelector('button[aria-label="Clear data for Asha"]') as HTMLElement)
+      expect(blocked).toEqual(['friend-1'])
+      expect(deleted).toEqual(['friend-1'])
+      expect(cleared).toEqual(['friend-1'])
+    } finally {
+      confirmSpy.mockRestore()
+    }
   })
 
   it('pauses the wall with one press and shows the current state', async () => {
