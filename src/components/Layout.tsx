@@ -85,7 +85,10 @@ export function Layout() {
 
       <header className="mx-auto max-w-2xl px-4 pt-6">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-xl font-semibold tracking-tight text-indigo-900">Motivate Me</span>
+          <div className="min-w-0">
+            <span className="block text-xl font-semibold tracking-tight text-indigo-900">Motivate Me</span>
+            <p className="text-xs font-medium text-indigo-700">Tiny steps. Real progress.</p>
+          </div>
           <div className="flex items-center gap-2">
             <Link to="/feedback" state={{ from: location.pathname }} className={buttonSecondary}>
               Feedback
