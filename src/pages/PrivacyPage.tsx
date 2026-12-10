@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { cardClass } from '../components/ui'
 
 /** Public page. Also reachable while signed out. */
@@ -104,6 +105,43 @@ unblock it, clear its activity data (resetting goals, steps, notes, favorites, n
             account, including the email, name and picture from sign-in, and all of your records. Notes you posted are
             removed with your account.
           </p>
+
+          <div className="space-y-2 border-t border-slate-100 pt-4">
+            <h2 className="text-base font-semibold text-slate-900">About the creator</h2>
+            <p>
+              Motivate Me is created by <strong>Abhishek Shukla</strong> to make everyday progress feel calmer,
+              lighter, and more sustainable. Built with React, Supabase, and Vercel.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="text-base font-semibold text-slate-900">Get in touch</h2>
+            <p>
+              Have a question, idea, or bug to report? Email{' '}
+              <a
+                href="mailto:abhishek.shukla.in@gmail.com"
+                className="font-medium text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
+              >
+                abhishek.shukla.in@gmail.com
+              </a>
+              , or explore{' '}
+              <Link to="/about" className="font-medium text-indigo-700 underline underline-offset-2 hover:text-indigo-900">
+                About
+              </Link>
+              ,{' '}
+              <Link to="/help" className="font-medium text-indigo-700 underline underline-offset-2 hover:text-indigo-900">
+                Help
+              </Link>
+              , and{' '}
+              <Link
+                to="/feedback"
+                className="font-medium text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
+              >
+                Send Feedback
+              </Link>
+              .
+            </p>
+          </div>
         </section>
       </main>
     </div>
