@@ -83,7 +83,7 @@ export function Layout() {
       )}
 
       <header className="mx-auto max-w-2xl px-4 pt-6">
-        <div className="flex items-center justify-between gap-3">
+        <div className="relative flex items-center justify-between gap-3">
           <div className="min-w-0">
             <Link
               to="/"

@@ -60,7 +60,7 @@ export function NotificationBell() {
   const bellLabel = unreadCount > 0 ? `Notifications, ${badgeText} unread` : 'Notifications'
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="sm:relative">
       <button
         ref={buttonRef}
         type="button"
@@ -99,7 +99,7 @@ export function NotificationBell() {
           id="notifications-panel"
           role="dialog"
           aria-label="Notifications"
-          className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-slate-200 sm:w-96"
+          className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-slate-200 sm:inset-x-auto sm:right-0 sm:w-96 sm:max-w-[calc(100vw-2rem)]"
         >
           <div className="border-b border-slate-200 px-4 py-3">
             <div className="flex items-center justify-between gap-2">
