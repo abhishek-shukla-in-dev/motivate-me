@@ -68,7 +68,7 @@ export function Layout() {
       </a>
 
       {banner && (
-        <div role="status" className="mx-auto mt-4 max-w-2xl px-4">
+        <div role="status" className="mx-auto max-w-2xl px-4 pt-4">
           <div className="flex items-start justify-between gap-3 rounded-2xl bg-indigo-600 px-4 py-3 text-sm text-white shadow-sm">
             <p>{banner.body}</p>
             <button
