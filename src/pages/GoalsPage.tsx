@@ -142,12 +142,20 @@ export function GoalsPage() {
       schedule === 'Every day'
         ? 'Step added. It will come back every day.'
         : `Step added. Repeats: ${schedule}.`
+    let badges: BadgeKey[] = []
     const ok = await attempt(async () => {
-      if (repeat) await addRepeatingStep(repo, goalId, text, today, daysOfWeek)
+      if (repeat) badges = await addRepeatingStep(repo, goalId, text, today, daysOfWeek)
       else await addTinyStep(repo, goalId, text, today)
       await refreshProfile()
-    }, repeat ? repeatMessage : 'Step added for today.')
-    if (ok) void pushNotification(stepAddedNotification(text, repeat ? schedule : undefined))
+    })
+    if (!ok) return false
+    const message = repeat ? repeatMessage : 'Step added for today.'
+    const earned = badges.map((key) => BADGE_INFO[key].label)
+    notify(earned.length > 0 ? `${message} You earned ${earned.join(', ')}!` : message)
+    void pushNotification(stepAddedNotification(text, repeat ? schedule : undefined))
+    for (const key of badges) {
+      void pushNotification(badgeEarnedNotification(BADGE_INFO[key].label, BADGE_INFO[key].description))
+    }
     return ok
   }
 

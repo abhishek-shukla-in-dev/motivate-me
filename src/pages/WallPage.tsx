@@ -41,17 +41,16 @@ export function WallPage() {
   async function handlePost(event: FormEvent) {
     event.preventDefault()
     try {
-      const hadFirstNote = (await repo.listBadges()).some((b) => b.key === 'first_note')
+      const before = new Set((await repo.listBadges()).map((b) => b.key))
       await postCheerNote(repo, body, today)
       setBody('')
       reload()
       await refreshProfile()
       notify('Thanks for lifting someone up.')
       void pushNotification(wallPostedNotification())
-      if (!hadFirstNote && (await repo.listBadges()).some((b) => b.key === 'first_note')) {
-        void pushNotification(
-          badgeEarnedNotification(BADGE_INFO.first_note.label, BADGE_INFO.first_note.description),
-        )
+      const newBadges = (await repo.listBadges()).filter((b) => !before.has(b.key))
+      for (const badge of newBadges) {
+        void pushNotification(badgeEarnedNotification(BADGE_INFO[badge.key].label, BADGE_INFO[badge.key].description))
       }
     } catch (error) {
       notify(friendlyError(error))

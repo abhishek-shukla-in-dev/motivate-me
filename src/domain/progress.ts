@@ -29,6 +29,9 @@ export interface BadgeStats {
   notesPosted: number
   favorites: number
   goalsCompleted: number
+  /** Repeating steps the person has set up, including ones they have since stopped. */
+  repeatingSteps: number
+  hasBuddy: boolean
 }
 
 export const BADGE_INFO: Record<BadgeKey, { label: string; description: string }> = {
@@ -38,6 +41,11 @@ export const BADGE_INFO: Record<BadgeKey, { label: string; description: string }
   first_note: { label: 'Cheerleader', description: 'Posted your first note on the wall.' },
   collector: { label: 'Collector', description: 'Favorited 5 boosts.' },
   goal_done: { label: 'Finisher', description: 'Marked a goal done.' },
+  week_warrior: { label: 'Week Warrior', description: 'Completed tiny steps 7 days in a row.' },
+  habit_builder: { label: 'Habit Builder', description: 'Set up a step that repeats.' },
+  better_together: { label: 'Better Together', description: 'Paired with an accountability buddy.' },
+  encourager: { label: 'Encourager', description: 'Posted 5 notes on the wall.' },
+  goal_getter: { label: 'Goal Getter', description: 'Marked 3 goals done.' },
 }
 
 /** Returns every badge whose rule is satisfied by the given stats. */
@@ -49,6 +57,11 @@ export function earnedBadgeKeys(stats: BadgeStats): BadgeKey[] {
     first_note: stats.notesPosted >= 1,
     collector: stats.favorites >= 5,
     goal_done: stats.goalsCompleted >= 1,
+    week_warrior: stats.currentStreak >= 7,
+    habit_builder: stats.repeatingSteps >= 1,
+    better_together: stats.hasBuddy,
+    encourager: stats.notesPosted >= 5,
+    goal_getter: stats.goalsCompleted >= 3,
   }
   return BADGE_KEYS.filter((key) => rules[key])
 }

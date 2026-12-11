@@ -208,7 +208,7 @@ describe('GoalsPage', () => {
       await view.click(view.get('input[type="checkbox"]'))
       await view.submit(view.get('form[aria-label="Add a tiny step"]'))
 
-      expect(view.messages).toEqual(['Step added. It will come back every day.'])
+      expect(view.messages).toEqual(['Step added. It will come back every day. You earned Habit Builder!'])
       expect(await repo.listRepeatingSteps()).toHaveLength(1)
       expect(view.text()).toContain('Repeating steps')
       expect(view.text()).toContain('Every day')
@@ -225,7 +225,7 @@ describe('GoalsPage', () => {
       await view.click(view.button('Weekdays'))
       await view.submit(view.get('form[aria-label="Add a tiny step"]'))
 
-      expect(view.messages).toEqual(['Step added. Repeats: Weekdays.'])
+      expect(view.messages).toEqual(['Step added. Repeats: Weekdays. You earned Habit Builder!'])
       expect((await repo.listRepeatingSteps())[0].daysOfWeek).toEqual([1, 2, 3, 4, 5])
       expect(view.text()).toContain('Weekdays')
     })

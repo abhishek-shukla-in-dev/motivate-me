@@ -6,8 +6,8 @@ import { ConfirmButton } from '../components/ConfirmButton'
 import { buttonDanger, buttonPrimary, buttonSecondary, cardClass, inputClass } from '../components/ui'
 import type { Badge, BadgeKey, BuddyInvite, BuddyStatus } from '../data/types'
 import { boostThemes, MAX_BOOST_THEMES } from '../domain/boost'
-import { saveBoostThemes } from '../domain/actions'
-import { profileUpdatedNotification } from '../domain/notifications'
+import { saveBoostThemes, syncBadges } from '../domain/actions'
+import { badgeEarnedNotification, profileUpdatedNotification } from '../domain/notifications'
 import { BADGE_INFO, levelProgress } from '../domain/progress'
 import { friendlyError } from '../lib/errors'
 import { loadReminderSettings, saveReminderSettings, type ReminderSettings } from '../lib/reminders'
@@ -75,6 +75,53 @@ function BadgeIcon({ badgeKey, earned }: { badgeKey: BadgeKey; earned: boolean }
         <svg {...common}>
           <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
           <line x1="4" y1="22" x2="4" y2="15" />
+        </svg>
+      )
+      break
+    case 'week_warrior':
+      icon = (
+        <svg {...common}>
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      )
+      break
+    case 'habit_builder':
+      icon = (
+        <svg {...common}>
+          <path d="M17 1l4 4-4 4" />
+          <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+          <path d="M7 23l-4-4 4-4" />
+          <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+        </svg>
+      )
+      break
+    case 'better_together':
+      icon = (
+        <svg {...common}>
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      )
+      break
+    case 'encourager':
+      icon = (
+        <svg {...common}>
+          <path d="M3 11l18-5v12L3 14v-3z" />
+          <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+        </svg>
+      )
+      break
+    case 'goal_getter':
+      icon = (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="10" />
+          <circle cx="12" cy="12" r="6" />
+          <circle cx="12" cy="12" r="2" />
         </svg>
       )
       break
@@ -209,8 +256,17 @@ export function ProfilePage() {
       setJoinCode('')
       setInvite(null)
       setBuddy(await repo.getMyBuddy(today))
+      const earned = await syncBadges(repo, today)
+      if (earned.length > 0) setBadges(await repo.listBadges())
+      for (const key of earned) {
+        void pushNotification(badgeEarnedNotification(BADGE_INFO[key].label, BADGE_INFO[key].description))
+      }
       await refreshNotifications()
-      notify('Paired with your accountability buddy.')
+      notify(
+        earned.length > 0
+          ? `Paired with your accountability buddy. You earned ${earned.map((k) => BADGE_INFO[k].label).join(', ')}!`
+          : 'Paired with your accountability buddy.',
+      )
     } catch (error) {
       notify(friendlyError(error))
     } finally {

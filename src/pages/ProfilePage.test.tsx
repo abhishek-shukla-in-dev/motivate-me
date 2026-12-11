@@ -53,12 +53,12 @@ describe('ProfilePage', () => {
     it('marks every badge as locked until it is earned, then shows it as earned', async () => {
       const repo = newRepo()
       page = await mountPage(<ProfilePage />, { repo, fresh: false })
-      expect(page.text().match(/\(locked\)/g)).toHaveLength(6)
+      expect(page.text().match(/\(locked\)/g)).toHaveLength(11)
       page.unmount()
 
       await repo.awardBadge('first_step')
       page = await mountPage(<ProfilePage />, { repo, fresh: false })
-      expect(page.text().match(/\(locked\)/g)).toHaveLength(5)
+      expect(page.text().match(/\(locked\)/g)).toHaveLength(10)
       expect(page.text()).toContain('First Step')
       expect(page.text()).not.toContain('First Step (locked)')
     })
@@ -395,6 +395,8 @@ describe('ProfilePage', () => {
       await page.submit(page.get('#buddy-code').closest('form')!)
       expect(page.text()).toContain('Paired with Sam')
       expect(page.text()).toContain('Finished a step today')
+      expect(page.messages.at(-1)).toBe('Paired with your accountability buddy. You earned Better Together!')
+      expect((await base.listBadges()).map((b) => b.key)).toContain('better_together')
 
       await page.click(page.button('Unpair buddy'))
       await page.click(page.button('Yes, unpair'))

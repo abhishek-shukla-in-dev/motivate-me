@@ -187,7 +187,8 @@ export function TodayPage() {
     daysOfWeek?: Weekday[],
   ): Promise<boolean> {
     try {
-      if (repeat) await addRepeatingStep(repo, goalId, text, today, daysOfWeek)
+      let badges: BadgeKey[] = []
+      if (repeat) badges = await addRepeatingStep(repo, goalId, text, today, daysOfWeek)
       else await addTinyStep(repo, goalId, text, today)
       reload()
       const schedule = formatRepeatSchedule(daysOfWeek ?? ALL_WEEKDAYS)
@@ -195,8 +196,13 @@ export function TodayPage() {
         schedule === 'Every day'
           ? 'Step added. It will come back every day.'
           : `Step added. Repeats: ${schedule}.`
-      notify(repeat ? repeatMessage : 'Step added for today.')
+      const message = repeat ? repeatMessage : 'Step added for today.'
+      const earned = badges.map((key) => BADGE_INFO[key].label)
+      notify(earned.length > 0 ? `${message} You earned ${earned.join(', ')}!` : message)
       void pushNotification(stepAddedNotification(text, repeat ? schedule : undefined))
+      for (const key of badges) {
+        void pushNotification(badgeEarnedNotification(BADGE_INFO[key].label, BADGE_INFO[key].description))
+      }
       return true
     } catch (error) {
       notify(friendlyError(error))

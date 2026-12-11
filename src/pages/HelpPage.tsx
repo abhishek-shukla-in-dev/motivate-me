@@ -98,7 +98,7 @@ const FEATURES: FeatureGuide[] = [
     points: [
       'Earn +10 XP for each tiny step completed, +15 XP for each daily challenge check-in, plus bonus XP when finishing a challenge. Your total XP is always visible in the header.',
       'Levels scale smoothly with your total XP (Level 1 at 0 XP, Level 2 at 50 XP, Level 3 at 200 XP, and so on).',
-      '6 Badges to unlock: First Step, On a Roll (3-day streak), Challenger (finish a challenge), Cheerleader (first wall note), Collector (favorite 5 boosts), and Finisher (mark a goal done).',
+      '11 Badges to unlock: First Step, On a Roll (3-day streak), Week Warrior (7-day streak), Challenger (finish a challenge), Cheerleader (first wall note), Encourager (5 wall notes), Collector (favorite 5 boosts), Finisher (mark a goal done), Goal Getter (3 goals done), Habit Builder (set up a repeating step), and Better Together (pair with a buddy).',
     ],
   },
   {

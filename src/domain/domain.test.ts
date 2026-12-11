@@ -106,6 +106,8 @@ describe('progress', () => {
       notesPosted: 0,
       favorites: 0,
       goalsCompleted: 0,
+      repeatingSteps: 0,
+      hasBuddy: false,
     })
     expect(none).toEqual([])
 
@@ -116,6 +118,8 @@ describe('progress', () => {
       notesPosted: 1,
       favorites: 4,
       goalsCompleted: 0,
+      repeatingSteps: 0,
+      hasBuddy: false,
     })
     expect(some).toEqual(['first_step', 'streak_3', 'first_note'])
 
@@ -126,8 +130,31 @@ describe('progress', () => {
       notesPosted: 0,
       favorites: 0,
       goalsCompleted: 1,
+      repeatingSteps: 0,
+      hasBuddy: false,
     })
     expect(finisher).toEqual(['goal_done'])
+  })
+
+  it('awards the newer badges at their thresholds', () => {
+    const base = {
+      completedSteps: 0,
+      currentStreak: 0,
+      completedChallenges: 0,
+      notesPosted: 0,
+      favorites: 0,
+      goalsCompleted: 0,
+      repeatingSteps: 0,
+      hasBuddy: false,
+    }
+    expect(earnedBadgeKeys({ ...base, currentStreak: 6 })).not.toContain('week_warrior')
+    expect(earnedBadgeKeys({ ...base, currentStreak: 7 })).toEqual(['streak_3', 'week_warrior'])
+    expect(earnedBadgeKeys({ ...base, repeatingSteps: 1 })).toEqual(['habit_builder'])
+    expect(earnedBadgeKeys({ ...base, hasBuddy: true })).toEqual(['better_together'])
+    expect(earnedBadgeKeys({ ...base, notesPosted: 4 })).not.toContain('encourager')
+    expect(earnedBadgeKeys({ ...base, notesPosted: 5 })).toEqual(['first_note', 'encourager'])
+    expect(earnedBadgeKeys({ ...base, goalsCompleted: 2 })).toEqual(['goal_done'])
+    expect(earnedBadgeKeys({ ...base, goalsCompleted: 3 })).toEqual(['goal_done', 'goal_getter'])
   })
 })
 

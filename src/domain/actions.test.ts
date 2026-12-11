@@ -481,6 +481,14 @@ describe('repeating steps', () => {
     expect(steps[0].completedAt).not.toBeNull()
   })
 
+  it('earns Habit Builder once, on the first repeating step', async () => {
+    const repo = freshRepo()
+    const goal = await repo.createGoal('Health')
+    expect(await addRepeatingStep(repo, goal.id, 'Drink water', TODAY)).toEqual(['habit_builder'])
+    expect(await addRepeatingStep(repo, goal.id, 'Stretch', TODAY)).toEqual([])
+    expect((await repo.listBadges()).map((b) => b.key)).toEqual(['habit_builder'])
+  })
+
   it('refuses an empty repeating step without creating a template', async () => {
     const repo = freshRepo()
     const goal = await repo.createGoal('Health')

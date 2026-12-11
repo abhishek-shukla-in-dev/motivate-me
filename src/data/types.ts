@@ -88,6 +88,11 @@ export const BADGE_KEYS = [
   'first_note',
   'collector',
   'goal_done',
+  'week_warrior',
+  'habit_builder',
+  'better_together',
+  'encourager',
+  'goal_getter',
 ] as const
 
 export type BadgeKey = (typeof BADGE_KEYS)[number]

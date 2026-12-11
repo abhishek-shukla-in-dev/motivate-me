@@ -75,6 +75,7 @@ export async function addRepeatingStep(
   if (isScheduledOn(days, today)) {
     await repo.addRepeatedStep(template, today)
   }
+  return syncBadges(repo, today)
 }
 
 /**
@@ -352,12 +353,14 @@ export async function reportCheerNote(repo: Repo, id: string): Promise<void> {
 }
 
 export async function computeBadgeStats(repo: Repo, today: DayKey): Promise<BadgeStats> {
-  const [steps, enrollments, notesPosted, favoriteIds, archivedGoals] = await Promise.all([
+  const [steps, enrollments, notesPosted, favoriteIds, archivedGoals, repeating, buddy] = await Promise.all([
     repo.listSteps(),
     repo.listEnrollments(),
     repo.countMyNotes(),
     repo.listFavoriteIds(),
     repo.listArchivedGoals(),
+    repo.listRepeatingSteps(),
+    repo.getMyBuddy(today),
   ])
   const completed = steps.filter((s) => s.completedAt !== null)
   const completedDays = [...new Set(completed.map((s) => s.scheduledFor))]
@@ -368,6 +371,8 @@ export async function computeBadgeStats(repo: Repo, today: DayKey): Promise<Badg
     notesPosted,
     favorites: favoriteIds.length,
     goalsCompleted: archivedGoals.filter((g) => g.completedAt !== null).length,
+    repeatingSteps: repeating.length,
+    hasBuddy: buddy !== null,
   }
 }
 
