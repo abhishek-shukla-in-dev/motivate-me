@@ -35,8 +35,12 @@ test.describe('signed-out visitor', () => {
     expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations.map((v) => v.id)).toEqual([])
   })
 
-  test('can read the privacy notice without signing in', async ({ page }) => {
+  test('can read About, Help, and Privacy and data without signing in', async ({ page }) => {
     await stubSupabase(page)
+    await page.goto('/about')
+    await expect(page.getByRole('heading', { level: 1, name: 'About Motivate Me' })).toBeVisible()
+    await page.goto('/help')
+    await expect(page.getByRole('heading', { level: 1, name: 'Help & Guide' })).toBeVisible()
     await page.goto('/privacy')
     await expect(page.getByRole('heading', { level: 1, name: 'Privacy and data' })).toBeVisible()
   })

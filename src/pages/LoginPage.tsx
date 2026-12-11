@@ -20,7 +20,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-gradient-to-b from-amber-50 via-rose-50 to-indigo-100 px-4">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-gradient-to-b from-amber-50 via-rose-50 to-indigo-100 px-4 py-8">
       <main className={`${cardClass} w-full max-w-md space-y-5`}>
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">Motivate Me</h1>
@@ -44,6 +44,35 @@ export function LoginPage() {
           </p>
         )}
       </main>
+
+      <footer className="mt-6 flex items-center justify-center gap-3 text-center text-xs text-slate-600">
+        <a
+          href="/about"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2 hover:text-slate-800"
+        >
+          About
+        </a>
+        <span aria-hidden="true">·</span>
+        <a
+          href="/help"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2 hover:text-slate-800"
+        >
+          Help
+        </a>
+        <span aria-hidden="true">·</span>
+        <a
+          href="/privacy"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2 hover:text-slate-800"
+        >
+          Privacy and data
+        </a>
+      </footer>
     </div>
   )
 }

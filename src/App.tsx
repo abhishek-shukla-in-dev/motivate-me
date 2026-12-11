@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/authContext'
 import { AppProvider } from './app/AppProvider'
@@ -20,10 +20,22 @@ import { WallPage } from './pages/WallPage'
 /** Shows sign-in (Supabase mode) until a session exists. Local mode always passes. */
 function SignedInGate() {
   const { status } = useAuth()
+  const { pathname } = useLocation()
   if (status === 'loading') {
     return <p className="p-6 text-center text-slate-600">Loading...</p>
   }
-  if (status === 'signed_out') return <LoginPage />
+  if (status === 'signed_out') {
+    if (pathname === '/help') {
+      return (
+        <div className="min-h-dvh bg-gradient-to-b from-amber-50 via-rose-50 to-indigo-100 px-4 py-10 text-slate-800">
+          <main className="mx-auto max-w-2xl">
+            <HelpPage />
+          </main>
+        </div>
+      )
+    }
+    return <LoginPage />
+  }
   return <Outlet />
 }
 

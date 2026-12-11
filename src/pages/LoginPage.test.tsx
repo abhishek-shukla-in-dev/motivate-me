@@ -76,4 +76,19 @@ describe('LoginPage', () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toBe('Something went wrong. Please try again.')
     expect(findButton('Sign In with Google').disabled).toBe(false)
   })
+
+  it('links to About, Help, and Privacy and data in the footer', async () => {
+    await render(makeAuth())
+
+    const links = [...container.querySelectorAll('footer a')].map((a) => ({
+      text: a.textContent,
+      href: a.getAttribute('href'),
+      target: a.getAttribute('target'),
+    }))
+    expect(links).toEqual([
+      { text: 'About', href: '/about', target: '_blank' },
+      { text: 'Help', href: '/help', target: '_blank' },
+      { text: 'Privacy and data', href: '/privacy', target: '_blank' },
+    ])
+  })
 })
