@@ -13,6 +13,80 @@ import { friendlyError } from '../lib/errors'
 import { loadReminderSettings, saveReminderSettings, type ReminderSettings } from '../lib/reminders'
 import { detectTimezone } from '../lib/time'
 
+function BadgeIcon({ badgeKey, earned }: { badgeKey: BadgeKey; earned: boolean }) {
+  const tone = earned ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200/80 text-slate-500'
+  const common = {
+    'aria-hidden': true as const,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.8,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    className: 'h-5 w-5',
+  }
+
+  let icon: React.ReactNode
+  switch (badgeKey) {
+    case 'first_step':
+      icon = (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+      )
+      break
+    case 'streak_3':
+      icon = (
+        <svg {...common}>
+          <path d="M12 2c.5 3.5-2.5 5.5-2.5 9a4.5 4.5 0 0 0 9 0c0-2.5-1.5-4.5-2.5-6-.5 1.5-1.5 2-2.5 2 .5-2-.5-3.5-1.5-5z" />
+          <path d="M8.5 14.5A4.5 4.5 0 0 0 12 20" />
+        </svg>
+      )
+      break
+    case 'challenge_complete':
+      icon = (
+        <svg {...common}>
+          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+          <path d="M4 22h16" />
+          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+          <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+        </svg>
+      )
+      break
+    case 'first_note':
+      icon = (
+        <svg {...common}>
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+        </svg>
+      )
+      break
+    case 'collector':
+      icon = (
+        <svg {...common}>
+          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+        </svg>
+      )
+      break
+    case 'goal_done':
+      icon = (
+        <svg {...common}>
+          <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+          <line x1="4" y1="22" x2="4" y2="15" />
+        </svg>
+      )
+      break
+  }
+
+  return (
+    <span className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}>
+      {icon}
+    </span>
+  )
+}
+
 export function ProfilePage() {
   const { repo, profile, today, refreshProfile, notify, pushNotification, refreshNotifications } = useApp()
   const { mode, userEmail, signOut } = useAuth()
@@ -189,12 +263,15 @@ export function ProfilePage() {
             return (
               <li
                 key={key}
-                className={`rounded-xl p-4 ring-1 ${have ? 'bg-emerald-50 ring-emerald-200' : 'bg-slate-50 ring-slate-200 opacity-70'}`}
+                className={`flex items-start gap-3 rounded-xl p-4 ring-1 ${have ? 'bg-emerald-50 ring-emerald-200' : 'bg-slate-50 ring-slate-200 opacity-70'}`}
               >
-                <p className="font-medium text-slate-900">
-                  {BADGE_INFO[key].label} {have ? '' : '(locked)'}
-                </p>
-                <p className="text-sm text-slate-600">{BADGE_INFO[key].description}</p>
+                <BadgeIcon badgeKey={key} earned={have} />
+                <div className="min-w-0">
+                  <p className="font-medium text-slate-900">
+                    {BADGE_INFO[key].label} {have ? '' : '(locked)'}
+                  </p>
+                  <p className="text-sm text-slate-600">{BADGE_INFO[key].description}</p>
+                </div>
               </li>
             )
           })}
